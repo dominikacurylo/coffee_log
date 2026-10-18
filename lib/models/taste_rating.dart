@@ -7,6 +7,9 @@ class TasteRating {
   final int? bitterness;
   final int? body;
   final int? aftertaste;
+  final int? strength;
+  final int? favourite;
+  final int? milk;
   final String? flavorTaste;
   final String? notes;
 
@@ -19,6 +22,9 @@ class TasteRating {
     this.bitterness,
     this.body,
     this.aftertaste,
+    this.strength,
+    this.favourite,
+    this.milk,
     this.flavorTaste,
     this.notes,
     });
@@ -33,6 +39,9 @@ class TasteRating {
     'bitterness' : bitterness,
     'body' : body,
     'aftertaste' : aftertaste,
+    'strength' : strength,
+    'favourite' : favourite,
+    'milk' : milk,
     'flavorTaste' : flavorTaste,
     'notes' : notes,
   };
@@ -48,6 +57,9 @@ class TasteRating {
       bitterness: map['bitterness'] as int?,
       body: map['body'] as int?,
       aftertaste: map['aftertaste'] as int?,
+      strength: map['strength'] as int?,
+      favourite: map['favourite'] as int?,
+      milk: map['milk'] as int?,
       flavorTaste: map['flavorTaste'] as String?,
       notes: map['notes'] as String?,
     );

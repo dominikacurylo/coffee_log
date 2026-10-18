@@ -7,6 +7,7 @@ class Brew{
   final double? coffeeGrams;
   final double? waterGrams;
   final double? waterTemp;
+  final String? waterType;
   final int? brewTimeSeconds;
   final String? notes;
 
@@ -19,6 +20,7 @@ Brew({
   this.coffeeGrams,
   this.waterGrams,
   this.waterTemp,
+  this.waterType,
   this.brewTimeSeconds,
   this.notes,
 });
@@ -33,6 +35,7 @@ Map<String, dynamic> toMap(){
   'coffeeGrams' : coffeeGrams,
   'waterGrams' : waterGrams,
   'waterTemp' : waterTemp,
+  'waterType' : waterType,
   'brewTimeSeconds' : brewTimeSeconds,
   'notes' : notes,
 };
@@ -49,6 +52,7 @@ factory Brew.fromMap(Map<String, dynamic> map){
     coffeeGrams: (map['coffeeGrams'] as num?)?.toDouble(),
     waterGrams : (map['waterGrams'] as num?)?.toDouble(), 
     waterTemp : (map['waterTemp'] as num?)?.toDouble(),
+    waterType: map['waterType'] as String?,
     brewTimeSeconds : map['brewTimeSeconds'] as int?,
     notes : map['notes'] as String?,
   );
