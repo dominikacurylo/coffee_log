@@ -1,5 +1,9 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import '../models/bean.dart';
+import '../models/brew.dart';
+import '../models/equipment.dart';
+import '../models/taste_rating.dart';
 
 class DatabaseHelper{
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -97,6 +101,71 @@ FOREIGN KEY (brewId) REFERENCES Brew(id),
 FOREIGN KEY (equipmentId) REFERENCES Equipment(id)
 )
 ''');
+}
+Future<int> insertBean(Bean bean) async {
+  Database db = await instance.database;
+  return await db.insert(
+    'Bean',
+    bean.toMap(),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+}
+Future<int> insertBrew(Brew brew) async {
+  Database db = await instance.database;
+  return await db.insert(
+    'Brew',
+    brew.toMap(),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+}
+
+Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user creates new brew
+  Database db = await instance.database;
+  final List<Map<String, dynamic>> maps = await db.query('Bean');
+  return List.generate(maps.length, (i) { //lop
+    return Bean.fromMap(maps[i]);
+  });
+}
+
+Future<List<Brew>> getBrews() async {
+  Database db = await instance.database;
+  final List<Map<String, dynamic>> maps = await db.query('Brew');
+  return List.generate(maps.length, (i) {
+    return Brew.fromMap(maps[i]);
+  });
+}
+
+Future<int> insertEquipment(Equipment equipment) async {
+  Database db = await instance.database;
+  return await db.insert(
+    'Equipment',
+    equipment.toMap(),
+    conflictAlgorithm: ConflictAlgorithm.replace, 
+  );
+}
+Future<List<Equipment>> getEquipment() async {
+  Database db = await instance.database;
+  final List<Map<String, dynamic>> maps = await db.query('Equipment');
+  return List.generate(maps.length, (i){
+    return Equipment.fromMap(maps[i]);
+  });
+}
+
+Future<int> insertTasteRating(TasteRating rating) async {
+  Database db = await instance.database;
+  return await db.insert(
+    'TasteRating',
+    rating.toMap(),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+}
+
+Future<List<TasteRating>> getTasteRatings() async {
+  Database db = await instance.database;
+  final List<Map<String, dynamic>> maps = await db.query('TasteRating');
+  return List.generate(maps.length, (i){
+    return TasteRating.fromMap(maps[i]);
+  });
 }
 }
 
