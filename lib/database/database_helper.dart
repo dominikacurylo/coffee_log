@@ -119,7 +119,7 @@ Future<int> insertBrew(Brew brew) async {
   );
 }
 
-Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user creates new brew
+Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user creates new bean
   Database db = await instance.database;
   final List<Map<String, dynamic>> maps = await db.query('Bean');
   return List.generate(maps.length, (i) { //lop

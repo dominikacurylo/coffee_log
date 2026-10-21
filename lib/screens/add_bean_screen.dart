@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../models/bean.dart';
+import '../database/database_helper.dart';
 
 class AddBeanScreen extends StatefulWidget {
   const AddBeanScreen({super.key});
@@ -36,9 +38,29 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
 
             //The save button
             ElevatedButton(
-              onPressed: () {
-                print("Brand: ${_brandController.text}");
-                print("Name: ${_nameController.text}");
+              onPressed: () async {
+                final brandText = _brandController.text;
+                final nameText = _nameController.text;
+
+                if (brandText.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please enter a brand name')),
+                  );
+                  return;
+                }
+                final newBean = Bean(
+                  brand: brandText,
+                  name: nameText,
+                  country: 'Unknown',
+                  roastLevel: 'Medium',
+                  roastDate: DateTime.now().toIso8601String(),
+                  isBlend: 0,
+                );
+                await DatabaseHelper.instance.insertBean(newBean);
+
+                if(context.mounted) {
+                  Navigator.pop(context);
+                }
               },
               child: const Text('Save Bean'),
               ),
