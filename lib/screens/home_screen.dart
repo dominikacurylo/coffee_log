@@ -21,9 +21,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
 Future<void> refreshBeans() async {
-  setState(() => isLoading = true);
-  myBeans = await DatabaseHelper.instance.getBeans();
-  setState(() => isLoading = false);
+  setState(() => isLoading = true); //redraws the screen to show a loading spinner
+  myBeans = await DatabaseHelper.instance.getBeans(); // get every item on myBeans list
+  setState(() => isLoading = false); //redraws the screen from loading spinner to showing the list
 }
 
   @override
@@ -33,17 +33,17 @@ Future<void> refreshBeans() async {
         title: const Text('CoffeeLog'),
       ),
 
-      body: isLoading
-        ? const Center(child: CircularProgressIndicator())
-        : myBeans.isEmpty
+      body: isLoading 
+        ? const Center(child: CircularProgressIndicator())//if isLoading is true - show the spinner
+        : myBeans.isEmpty //if
           ? const Center(child: Text('No beans saved yet. Tap + to add one!'))
-          : ListView.builder(
+          : ListView.builder( //else
             itemCount: myBeans.length,
             itemBuilder: (context, index) {
               final bean = myBeans[index];
               return Card(
                 margin:const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: ListTile(
+                child: ListTile( //row with an icon, title and subtitle
                   leading: const Icon(Icons.coffee_maker),
                   title: Text(bean.brand),
                   subtitle: Text(bean.name ?? 'Unknown blend'),
@@ -53,7 +53,7 @@ Future<void> refreshBeans() async {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          await Navigator.push(
+          await Navigator.push( //Open the Add Bean screen, and then pause and wait until the user comes back.
           context,
           MaterialPageRoute(builder: (context) => const AddBeanScreen ()),
           );
