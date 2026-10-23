@@ -127,6 +127,25 @@ Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user
   });
 }
 
+Future<int> deleteBean(int id) async {
+  Database db = await instance.database;
+  return await db.delete(
+    'Bean',
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+}
+
+Future<int> updateBean(Bean bean) async {
+  Database db = await instance.database;
+  return await db.update(
+    'Bean',
+    bean.toMap(),
+    where: 'id = ?',
+    whereArgs: [bean.id],
+  );
+}
+
 Future<List<Brew>> getBrews() async {
   Database db = await instance.database;
   final List<Map<String, dynamic>> maps = await db.query('Brew');

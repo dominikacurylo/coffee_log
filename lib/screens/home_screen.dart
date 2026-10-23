@@ -46,7 +46,39 @@ Future<void> refreshBeans() async {
                 child: ListTile( //row with an icon, title and subtitle
                   leading: const Icon(Icons.coffee_maker),
                   title: Text(bean.brand),
-                  subtitle: Text(bean.name ?? 'Unknown blend'),
+                  subtitle: Text(bean.country),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (BuildContext context) {
+                          return AlertDialog(
+                            title: const Text('Delete Bean?'),
+                            content: Text('Are you sure you want to delete ${bean.brand}?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                },
+                                child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    await DatabaseHelper.instance.deleteBean(bean.id!);
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                    }
+                                    refreshBeans();
+                                  },
+                                  child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
                 ),
           );
         },
