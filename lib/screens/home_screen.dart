@@ -47,6 +47,12 @@ Future<void> refreshBeans() async {
                   leading: const Icon(Icons.coffee_maker),
                   title: Text(bean.brand),
                   subtitle: Text(bean.country),
+                  onTap: () async {
+                    await Navigator.push(context, MaterialPageRoute(builder: (context) => AddBeanScreen(existingBean: bean),
+                    ),
+                    );
+                    refreshBeans();
+                  },
                   trailing: IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
                     onPressed: () {

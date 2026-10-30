@@ -108,6 +108,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
               }
 
               final newBean = Bean(
+                id: widget.existingBean?.id,
                 brand: brandText,
                 // If they left the name blank, we save it as a blank string or null
                 name: nameText.isEmpty ? null : nameText, 
