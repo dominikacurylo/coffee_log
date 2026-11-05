@@ -40,7 +40,6 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
       appBar: AppBar(
         title: Text(widget.existingBean == null? 'Add New Bean' : 'Edit Bean'),
       ), 
-      // We change Column to ListView so the screen can scroll if the keyboard covers the fields!
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
@@ -52,32 +51,28 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
           
           TextField(
             controller: _nameController,
-            // We explicitly tell the user this is optional
             decoration: const InputDecoration(labelText: 'Bean Name (Optional)'), 
           ),
           const SizedBox(height: 16),
 
-          // New field for Country
           TextField(
             controller: _countryController,
             decoration: const InputDecoration(labelText: 'Country (Required)'),
           ),
           const SizedBox(height: 16),
 
-          // New field for Roast Level
           TextField(
             controller: _roastLevelController,
             decoration: const InputDecoration(labelText: 'Roast Level (e.g., Light, Medium)'),
           ),
           const SizedBox(height: 16),
 
-          // A beautiful toggle switch for the Blend status
           SwitchListTile(
             title: const Text('Blend'),
             value: _isBlend,
             onChanged: (bool newValue) {
               setState(() {
-                _isBlend = newValue; // Updates the switch when tapped
+                _isBlend = newValue;
               });
             },
           ),
@@ -99,7 +94,6 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
               final countryText = _countryController.text;
               final roastLevelText = _roastLevelController.text;
 
-              // We now check if Brand OR Country are empty, since both are required by your database
               if (brandText.isEmpty || countryText.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please enter a Brand and Country')),
