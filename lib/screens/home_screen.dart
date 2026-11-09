@@ -4,6 +4,7 @@ import 'add_brew_screen.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
+import 'add_rating_screen.dart';
 
 class HomeScreen extends StatefulWidget { // StatefulWidget means the screen can update
   const HomeScreen({super.key});
@@ -287,7 +288,24 @@ Widget _buildBeansGrid() {
               );
             }
           ),
-              trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.star_border, color: Colors.orange),
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AddRatingScreen(brew: brew),
+                        ),
+                      );
+                      // In the future, we will refresh here to show a filled star if rated!
+                    },
+                  ),
+                  const Icon(Icons.chevron_right, color: Colors.grey),
+                ],
+              ),
               onTap: () async {
                 // Tapping a past brew opens it in Edit Mode
                 await Navigator.push(

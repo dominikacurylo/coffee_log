@@ -197,6 +197,15 @@ Future<List<TasteRating>> getTasteRatings() async {
     return TasteRating.fromMap(maps[i]);
   });
 }
+Future<int> updateTasteRating(TasteRating rating) async {
+    Database db = await instance.database;
+    return await db.update(
+      'TasteRating', 
+      rating.toMap(), 
+      where: 'id = ?', 
+      whereArgs: [rating.id],
+    );
+  }
 }
 
 
