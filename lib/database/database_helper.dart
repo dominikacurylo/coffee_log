@@ -69,6 +69,7 @@ waterGrams REAL,
 waterTemp REAL,
 waterType TEXT,
 brewTimeSeconds INTEGER,
+yieldGrams REAL,
 notes TEXT,
 FOREIGN KEY (beanId) REFERENCES Bean(id)
 )

@@ -270,6 +270,8 @@ Widget _buildBeansGrid() {
               String gramsText = '${brew.coffeeGrams}g in';
               if (brew.waterGrams != null) {
                 gramsText += ' • ${brew.waterGrams}g out';
+              } else if (brew.yieldGrams != null) {
+                gramsText += ' • ${brew.yieldGrams}g out';
               }
 
               //Format the date

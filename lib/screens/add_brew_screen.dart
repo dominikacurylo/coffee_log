@@ -17,6 +17,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   final TextEditingController _waterGramsController = TextEditingController();
   final TextEditingController _tempController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
+  final TextEditingController _yieldController = TextEditingController();
+
   DateTime _selectedDate = DateTime.now();
   bool _isLoading = true;
 
@@ -31,12 +33,14 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     if(widget.existingBrew != null) {
       final brew = widget.existingBrew!;
       _selectedMethod = brew.method;
+      _selectedBeanId = brew.beanId;
       _grindController.text = brew.grindSetting;
       _coffeeGramsController.text = brew.coffeeGrams?.toString() ?? '';
       _waterGramsController.text = brew.waterGrams?.toString() ?? '';
       _tempController.text = brew.waterTemp?.toString() ?? '';
       _timeController.text = brew.brewTimeSeconds?.toString() ?? '';
       _selectedDate = brew.date ?? DateTime.now();
+      _yieldController.text = brew.yieldGrams?.toString() ?? '';
     }
   }
 
@@ -132,6 +136,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             controller: _coffeeGramsController,
             decoration: const InputDecoration(labelText: 'Grams of Coffee'),
           ),
+
           const SizedBox(height: 16),
           if(_selectedMethod == 'Filter' || _selectedMethod == 'Cold Brew') ...[
             TextField(
@@ -154,6 +159,14 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             decoration:  InputDecoration(labelText: _selectedMethod == 'Cold Brew' ? 'Time of brewing [hours]' : 'Brew time [s]',),
             keyboardType: TextInputType.number,
           ),
+                    if (_selectedMethod == 'Espresso') ...[
+          TextField(
+          controller: _yieldController,
+          decoration: const InputDecoration(labelText: 'Amount brewed (g)'),
+          keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 16),
+          ],
           const SizedBox(height: 32),
           ElevatedButton(
             onPressed: () async {
@@ -179,6 +192,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 waterGrams: double.tryParse(_waterGramsController.text),
                 waterTemp:  double.tryParse(_tempController.text),
                 brewTimeSeconds: parsedTime,
+                yieldGrams: double.tryParse(_yieldController.text),
               );
               if(widget.existingBrew == null) {
                 await DatabaseHelper.instance.insertBrew(newBrew);
