@@ -154,6 +154,16 @@ Future<List<Brew>> getBrews() async {
   });
 }
 
+Future<int> updateBrew(Brew brew) async {
+    Database db = await instance.database;
+    return await db.update(
+      'Brew', 
+      brew.toMap(), 
+      where: 'id = ?', 
+      whereArgs: [brew.id],
+    );
+  }
+
 Future<int> insertEquipment(Equipment equipment) async {
   Database db = await instance.database;
   return await db.insert(

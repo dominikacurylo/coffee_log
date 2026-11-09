@@ -12,12 +12,13 @@ class AddBrewScreen extends StatefulWidget {
 }
 
 class _AddBrewScreenState extends State<AddBrewScreen> {
-  final TextEditingController _methodController = TextEditingController();
   final TextEditingController _grindController = TextEditingController();
   final TextEditingController _coffeeGramsController = TextEditingController();
   final TextEditingController _waterGramsController = TextEditingController();
   final TextEditingController _tempController = TextEditingController();
   final TextEditingController _timeController = TextEditingController();
+  DateTime _selectedDate = DateTime.now();
+  bool _isLoading = true;
 
   String _selectedMethod = 'Filter' ;
   int? _selectedBeanId;
@@ -29,12 +30,13 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     _loadBeans();
     if(widget.existingBrew != null) {
       final brew = widget.existingBrew!;
-      _methodController.text = brew.method;
+      _selectedMethod = brew.method;
       _grindController.text = brew.grindSetting;
       _coffeeGramsController.text = brew.coffeeGrams?.toString() ?? '';
       _waterGramsController.text = brew.waterGrams?.toString() ?? '';
       _tempController.text = brew.waterTemp?.toString() ?? '';
       _timeController.text = brew.brewTimeSeconds?.toString() ?? '';
+      _selectedDate = brew.date ?? DateTime.now();
     }
   }
 
@@ -42,6 +44,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     final beans = await DatabaseHelper.instance.getBeans();
     setState(() {
       _availableBeans = beans;
+      _isLoading = false;
     });
   }
 
@@ -51,7 +54,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
       appBar: AppBar(
         title: Text(widget.existingBrew == null? 'Add New Brew' : 'Edit Brew'),
       ),
-      body: ListView(
+      body: _isLoading 
+      ? const Center(child: CircularProgressIndicator()) : ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
           DropdownButtonFormField<String>(
@@ -67,6 +71,38 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             },
           ),
           const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Brew Date & Time'),
+            // Substring(0,16) cleanly formats the date without needing extra packages
+            subtitle: Text(_selectedDate.toString().substring(0, 16)),
+            trailing: const Icon(Icons.calendar_today),
+            onTap: () async {
+              // Opens the calendar
+              final DateTime? pickedDate = await showDatePicker(
+                context: context,
+                initialDate: _selectedDate,
+                firstDate: DateTime(2000),
+                lastDate: DateTime.now(),
+              );
+              if (pickedDate != null && context.mounted) {
+                // Opens the clock
+                final TimeOfDay? pickedTime = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay.fromDateTime(_selectedDate),
+                );
+                if (pickedTime != null) {
+                  setState(() {
+                    _selectedDate = DateTime(
+                      pickedDate.year, pickedDate.month, pickedDate.day,
+                      pickedTime.hour, pickedTime.minute,
+                    );
+                  });
+                }
+              }
+            },
+          ),
+          const SizedBox(height: 16),
 
           DropdownButtonFormField<int?>(
             value: _selectedBeanId,
@@ -75,7 +111,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
               const DropdownMenuItem<int?>(value: null, child: Text('None (Add later)')),
               //Loop through database beans to build menu
               ..._availableBeans.map((Bean bean) {
-                return DropdownMenuItem<int?>(value: bean.id, child: Text(bean.country)
+                return DropdownMenuItem<int?>(value: bean.id, child: Text('${bean.brand} - ${bean.country}'),
                 );
               }),
             ],
@@ -97,7 +133,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             decoration: const InputDecoration(labelText: 'Grams of Coffee'),
           ),
           const SizedBox(height: 16),
-          if(_selectedMethod == 'Filter' || _selectedMethod == 'ColdBrew') ...[
+          if(_selectedMethod == 'Filter' || _selectedMethod == 'Cold Brew') ...[
             TextField(
               controller: _waterGramsController,
               decoration: const InputDecoration(labelText: 'Amount of water(g)'),
@@ -115,7 +151,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
           ],
           TextField(
             controller: _timeController,
-            decoration:  const InputDecoration(labelText: 'Brew time [s]'),
+            decoration:  InputDecoration(labelText: _selectedMethod == 'Cold Brew' ? 'Time of brewing [hours]' : 'Brew time [s]',),
             keyboardType: TextInputType.number,
           ),
           const SizedBox(height: 32),
@@ -129,21 +165,25 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 );
                 return;
               }
+              int? parsedTime = int.tryParse(_timeController.text);
+              if (parsedTime != null && _selectedMethod == 'Cold Brew') {
+                parsedTime = parsedTime * 3600; // Converts hours to seconds
+              }
               final newBrew = Brew(
                 id: widget.existingBrew?.id, //same ID after editing
                 method: _selectedMethod,
                 beanId: _selectedBeanId,
-                date: widget.existingBrew?.date ?? DateTime.now(),
+                date: _selectedDate,
                 grindSetting: grindText,
                 coffeeGrams: double.tryParse(_coffeeGramsController.text),
                 waterGrams: double.tryParse(_waterGramsController.text),
                 waterTemp:  double.tryParse(_tempController.text),
-                brewTimeSeconds: int.tryParse(_timeController.text),
+                brewTimeSeconds: parsedTime,
               );
               if(widget.existingBrew == null) {
                 await DatabaseHelper.instance.insertBrew(newBrew);
               } else {
-                //await DatabaseHelper.instance.updateBrew(newBrew);
+                await DatabaseHelper.instance.updateBrew(newBrew);
               }
               if(context.mounted) {
                 Navigator.pop(context);
