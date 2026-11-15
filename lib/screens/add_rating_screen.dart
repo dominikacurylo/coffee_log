@@ -4,7 +4,7 @@ import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
 
 class AddRatingScreen extends StatefulWidget {
-  final Brew brew; // We MUST know which brew we are rating!
+  final Brew brew; 
   final TasteRating? existingRating; // In case we want to edit a past rating
 
   const AddRatingScreen({super.key, required this.brew, this.existingRating});
@@ -43,6 +43,12 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
       _isFavourite = rating.favourite == 1; // SQLite uses 1 for true
       _hasMilk = rating.milk == 1;
       _notesController.text = rating.notes ?? '';
+      if (widget.brew.id == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot rate an unsaved brew')),
+      );
+      return;
+}
     }
   }
   // A helper function to quickly build slider rows
@@ -118,6 +124,12 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
           // The Save Button
           ElevatedButton(
             onPressed: () async {
+              if (widget.brew.id == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Cannot rate an unsaved brew')),
+                );
+                return;
+              }
               // Package everything into a TasteRating object
               final newRating = TasteRating(
                 id: widget.existingRating?.id,

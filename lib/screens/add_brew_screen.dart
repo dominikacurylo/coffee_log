@@ -5,7 +5,8 @@ import '../database/database_helper.dart';
 
 class AddBrewScreen extends StatefulWidget {
   final Brew? existingBrew;
-  const AddBrewScreen({super.key, this.existingBrew});
+  final bool isRepeat;
+  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false});
   
   @override
   State<AddBrewScreen> createState() => _AddBrewScreenState();
@@ -38,19 +39,28 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
       _coffeeGramsController.text = brew.coffeeGrams?.toString() ?? '';
       _waterGramsController.text = brew.waterGrams?.toString() ?? '';
       _tempController.text = brew.waterTemp?.toString() ?? '';
-      _timeController.text = brew.brewTimeSeconds?.toString() ?? '';
-      _selectedDate = brew.date ?? DateTime.now();
+  if (brew.method == 'Cold Brew' && brew.brewTimeSeconds != null) {
+    _timeController.text = (brew.brewTimeSeconds! / 3600).round().toString();
+  } else {
+    _timeController.text = brew.brewTimeSeconds?.toString() ?? '';
+  }
+      _selectedDate = widget.isRepeat ? DateTime.now() : (brew.date ?? DateTime.now());
       _yieldController.text = brew.yieldGrams?.toString() ?? '';
     }
   }
 
-  Future<void> _loadBeans() async {
-    final beans = await DatabaseHelper.instance.getBeans();
-    setState(() {
-      _availableBeans = beans;
-      _isLoading = false;
-    });
-  }
+Future<void> _loadBeans() async {
+  final beans = await DatabaseHelper.instance.getBeans();
+  if (!mounted) return;
+  setState(() {
+    _availableBeans = beans;
+    // If the selected bean was deleted, reset to null
+    if (_selectedBeanId != null && !_availableBeans.any((b) => b.id == _selectedBeanId)) {
+      _selectedBeanId = null;
+    }
+    _isLoading = false;
+  });
+}
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +73,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
         padding: const EdgeInsets.all(16.0),
         children: [
           DropdownButtonFormField<String>(
-            value: _selectedMethod,
+            initialValue: _selectedMethod,
             decoration: const InputDecoration(labelText: 'Brewing Method'),
             items: ['Filter', 'Espresso', 'Cold Brew'].map((String method) {
               return DropdownMenuItem(value: method, child: Text(method));
@@ -83,11 +93,12 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             trailing: const Icon(Icons.calendar_today),
             onTap: () async {
               // Opens the calendar
+              final now = DateTime.now();
               final DateTime? pickedDate = await showDatePicker(
                 context: context,
-                initialDate: _selectedDate,
+                initialDate: _selectedDate.isAfter(now) ? now : _selectedDate,
                 firstDate: DateTime(2000),
-                lastDate: DateTime.now(),
+                lastDate: now,
               );
               if (pickedDate != null && context.mounted) {
                 // Opens the clock
@@ -95,7 +106,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                   context: context,
                   initialTime: TimeOfDay.fromDateTime(_selectedDate),
                 );
-                if (pickedTime != null) {
+                if (pickedTime != null && mounted) {
                   setState(() {
                     _selectedDate = DateTime(
                       pickedDate.year, pickedDate.month, pickedDate.day,
@@ -109,7 +120,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
           const SizedBox(height: 16),
 
           DropdownButtonFormField<int?>(
-            value: _selectedBeanId,
+            initialValue: _selectedBeanId,
             decoration: const InputDecoration(labelText: 'Coffee Bean (Optional)'),
             items: [
               const DropdownMenuItem<int?>(value: null, child: Text('None (Add later)')),
@@ -183,7 +194,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 parsedTime = parsedTime * 3600; // Converts hours to seconds
               }
               final newBrew = Brew(
-                id: widget.existingBrew?.id, //same ID after editing
+                id: widget.isRepeat ? null : widget.existingBrew?.id, //same ID after editing
                 method: _selectedMethod,
                 beanId: _selectedBeanId,
                 date: _selectedDate,
@@ -194,7 +205,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 brewTimeSeconds: parsedTime,
                 yieldGrams: double.tryParse(_yieldController.text),
               );
-              if(widget.existingBrew == null) {
+              if(widget.existingBrew == null || widget.isRepeat) {
                 await DatabaseHelper.instance.insertBrew(newBrew);
               } else {
                 await DatabaseHelper.instance.updateBrew(newBrew);
@@ -203,7 +214,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 Navigator.pop(context);
               }
             },
-            child: Text(widget.existingBrew == null? 'Save Brew' : 'Update Brew'),
+            child: Text((widget.existingBrew == null || widget.isRepeat) ? 'Save Brew' : 'Update Brew'),
           ),
         ],
       ),

@@ -27,14 +27,21 @@ class _HomeScreenState extends State<HomeScreen> {
     refreshBeans();
   }
 
-Future<void> refreshBeans() async {
-  setState(() => isLoading = true);
-  myBeans = await DatabaseHelper.instance.getBeans();
-  myBrews = await DatabaseHelper.instance.getBrews();
-  myRatings = await DatabaseHelper.instance.getTasteRatings();
-  myBrews.sort((a, b) => (b.date ?? DateTime.now()).compareTo(a.date ?? DateTime.now()));
-  setState(() => isLoading = false);
-}
+  Future<void> refreshBeans() async {
+    if (!mounted) return;
+    setState(() => isLoading = true);
+    final beans = await DatabaseHelper.instance.getBeans();
+    final brews = await DatabaseHelper.instance.getBrews();
+    final ratings = await DatabaseHelper.instance.getTasteRatings();
+    brews.sort((a, b) => (b.date ?? DateTime(2000)).compareTo(a.date ?? DateTime(2000)));
+    if (!mounted) return;
+    setState(() {
+      myBeans = beans;
+      myBrews = brews;
+      myRatings = ratings;
+      isLoading = false;
+    });
+  }
 @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,8 +78,6 @@ Future<void> refreshBeans() async {
               ),
             ],
           ),
-
-          // ... leave the rest of your CustomScrollView exactly the same!
 
           //The Toggle Buttons (Beans vs Brews)
           SliverToBoxAdapter(
@@ -138,74 +143,75 @@ floatingActionButton: FloatingActionButton(
               MaterialPageRoute(builder: (context) => const AddBrewScreen()),
             );
           }
-          refreshBeans(); 
+          if (mounted) {
+            refreshBeans();
+          } 
         },
         child: const Icon(Icons.add),
       ),
     );
   }
-Widget _buildBeansGrid() {
-  if(myBeans.isEmpty) {
-    return const SliverToBoxAdapter(
-      child: Padding(
-        padding: EdgeInsets.all(32.0),
-      child: Center(
-        child: Text('No beans saved yet. Tap + to add one!'),
-      ),
-    ),
-    );
-  }
-  return SliverPadding(
-    padding: const EdgeInsets.all(16.0),
-    sliver: SliverGrid(
-    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 2,
-      mainAxisSpacing: 16.0,
-      crossAxisSpacing: 16.0,
-      childAspectRatio: 0.75,
-      ),
-      delegate: SliverChildBuilderDelegate(
-        (BuildContext context, int index) {
-          final bean = myBeans[index];
+  Widget _buildBeansGrid() {
+    if (myBeans.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.all(32.0),
+          child: Center(
+            child: Text('No beans saved yet. Tap + to add one!'),
+          ),
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.all(16.0),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 16.0,
+          crossAxisSpacing: 16.0,
+          childAspectRatio: 0.75,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (BuildContext context, int index) {
+            final bean = myBeans[index];
 
-          return GestureDetector(
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AddBeanScreen(existingBean: bean),
-                ),
-              );
-              refreshBeans();
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+            return GestureDetector(
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AddBeanScreen(existingBean: bean),
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 7,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF5F5F5),
-                        borderRadius: BorderRadius.vertical(top:Radius.circular(16)),
+                );
+                if (mounted) refreshBeans();
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                    child: const Center(child: Icon(Icons.camera_alt, size: 32, color: Colors.grey),
-                    ),
-                    ),
-                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     Expanded(
                       flex: 3,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.brown.shade100,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                        ),
+                        child: Icon(Icons.coffee_rounded, size: 48, color: Colors.brown.shade400),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 4,
                       child: Padding(
                         padding: const EdgeInsets.all(12.0),
                         child: Column(
@@ -214,20 +220,14 @@ Widget _buildBeansGrid() {
                           children: [
                             Text(
                               bean.brand,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               bean.country,
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
-                              ),
+                              style: TextStyle(color: Colors.grey[600], fontSize: 12),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -235,20 +235,20 @@ Widget _buildBeansGrid() {
                         ),
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
-        childCount: myBeans.length,
+            );
+          },
+          childCount: myBeans.length,
+        ),
       ),
-  ),
-  );
-}
+    );
+  }
 
   // Function to build the Brew List
   // Function to build the Brew List
-  Widget _buildBrewsList() {
+    Widget _buildBrewsList() {
     if (myBrews.isEmpty) {
       return const SliverToBoxAdapter(
         child: Padding(
@@ -268,7 +268,36 @@ Widget _buildBeansGrid() {
           final beanName = matchingBean != null ? matchingBean.brand : 'Unknown Bean';
           final brewRating = myRatings.where((r) => r.brewId == brew.id).firstOrNull;
 
-          return Card(
+          // Safe Date and Time extraction
+          String currentDate = 'Unknown Date';
+          String timeString = '';
+          if (brew.date != null) {
+            final dateStr = brew.date!.toString();
+            if (dateStr.length >= 16) {
+              currentDate = dateStr.substring(0, 10);
+              timeString = dateStr.substring(11, 16);
+            }
+          }
+
+          // Check if this card needs a timeline date header above it
+          bool showSeparator = false;
+          if (index == 0) {
+            showSeparator = true;
+          } else {
+            final previousBrew = myBrews[index - 1];
+            String previousDate = 'Unknown Date';
+            if (previousBrew.date != null) {
+              final prevDateStr = previousBrew.date!.toString();
+              if (prevDateStr.length >= 10) {
+                previousDate = prevDateStr.substring(0, 10);
+              }
+            }
+            if (currentDate != previousDate) {
+              showSeparator = true;
+            }
+          }
+
+          Widget brewCard = Card(
             margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             elevation: 0,
             color: Colors.white,
@@ -289,73 +318,104 @@ Widget _buildBeansGrid() {
                 '${brew.method} • $beanName',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-            subtitle: Builder(
-            builder: (context) {
-              String gramsText = '${brew.coffeeGrams}g in';
-              if (brew.waterGrams != null) {
-                gramsText += ' • ${brew.waterGrams}g out';
-              } else if (brew.yieldGrams != null) {
-                gramsText += ' • ${brew.yieldGrams}g out';
-              }
+              subtitle: Builder(
+                builder: (context) {
+                  String gramsText = '${brew.coffeeGrams ?? 0}g in';
+                  if (brew.waterGrams != null) {
+                    gramsText += ' • ${brew.waterGrams}g water';
+                  } else if (brew.yieldGrams != null) {
+                    gramsText += ' • ${brew.yieldGrams}g out';
+                  }
 
-              //Format the date
-              String timeString = brew.date?.toString().substring(0, 16) ?? '';
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(gramsText),
-                  const SizedBox(height: 4),
-                  Text(timeString, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
-              );
-            }
-          ),
-
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(gramsText),
+                      if (timeString.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(timeString, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      ],
+                    ],
+                  );
+                },
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (brewRating != null)
                     Text(
-                      '${brewRating.overallScore}/10', 
+                      '${brewRating.overallScore}/10',
                       style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
                     ),
-                  
-                  //The Star Button
                   IconButton(
-                    // Changes to a solid star if a rating was found
+                    icon: const Icon(Icons.replay, color: Colors.brown),
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AddBrewScreen(existingBrew: brew, isRepeat: true),
+                        ),
+                      );
+                      if (mounted) refreshBeans();
+                    },
+                  ),
+                  IconButton(
                     icon: Icon(
-                      brewRating != null ? Icons.star : Icons.star_border, 
+                      brewRating != null ? Icons.star : Icons.star_border,
                       color: Colors.orange,
                     ),
                     onPressed: () async {
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => AddRatingScreen(
-                            brew: brew,
-                            existingRating: brewRating,
-                          ),
+                          builder: (context) => AddRatingScreen(brew: brew, existingRating: brewRating),
                         ),
                       );
-                      refreshBeans(); 
+                      if (mounted) refreshBeans();
                     },
                   ),
                   const Icon(Icons.chevron_right, color: Colors.grey),
                 ],
               ),
               onTap: () async {
-                // Tapping a past brew opens it in Edit Mode
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (context) => AddBrewScreen(existingBrew: brew),
-                  ),
+                  MaterialPageRoute(builder: (context) => AddBrewScreen(existingBrew: brew)),
                 );
-                refreshBeans();
+                if (mounted) refreshBeans();
               },
             ),
           );
+
+          if (showSeparator) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 24.0, right: 24.0, top: 24.0, bottom: 8.0),
+                  child: Row(
+                    children: [
+                      Text(
+                        currentDate,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                ),
+                brewCard,
+              ],
+            );
+          }
+
+          return brewCard;
         },
         childCount: myBrews.length,
       ),

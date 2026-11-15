@@ -49,8 +49,7 @@ factory Brew.fromMap(Map<String, dynamic> map){
     id : map['id'] as int?,
     method : map['method'] as String,
     beanId : map['beanId'] as int?,
-    date : map['date'] != null
-    ? DateTime.parse(map['date'] as String) :null,
+    date: map['date'] != null ? DateTime.tryParse(map['date'] as String) : null,
     grindSetting : map['grindSetting'] as String,
     coffeeGrams: (map['coffeeGrams'] as num?)?.toDouble(),
     waterGrams : (map['waterGrams'] as num?)?.toDouble(), 
