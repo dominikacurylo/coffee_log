@@ -102,6 +102,50 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
               });
             },
           ),
+        const SizedBox(height: 16),
+          
+          // The Notes TextField
+          TextField(
+            controller: _notesController,
+            maxLines: 3, // Makes it a larger text box for detailed notes
+            decoration: const InputDecoration(
+              labelText: 'Tasting Notes',
+              border: OutlineInputBorder(), // Gives it a clean border
+            ),
+          ),
+          const SizedBox(height: 32),
+
+          // The Save Button
+          ElevatedButton(
+            onPressed: () async {
+              // Package everything into a TasteRating object
+              final newRating = TasteRating(
+                id: widget.existingRating?.id,
+                brewId: widget.brew.id!, // Links this rating directly to the specific brew!
+                overallScore: _overallScore.toInt(),
+                acidity: _acidity.toInt(),
+                sweetness: _sweetness.toInt(),
+                bitterness: _bitterness.toInt(),
+                body: _body.toInt(),
+                strength: _strength.toInt(),
+                milk: _hasMilk ? 1 : 0,
+                favourite: _isFavourite ? 1 : 0,
+                notes: _notesController.text.isEmpty ? null : _notesController.text,
+              );
+
+              // Save or Update in SQLite
+              if (widget.existingRating == null) {
+                await DatabaseHelper.instance.insertTasteRating(newRating);
+              } else {
+                await DatabaseHelper.instance.updateTasteRating(newRating);
+              }
+
+              if (context.mounted) {
+                Navigator.pop(context); // Go back after saving
+              }
+            },
+            child: Text(widget.existingRating == null ? 'Save Rating' : 'Update Rating'),
+          ),
         ],
       ),
     );

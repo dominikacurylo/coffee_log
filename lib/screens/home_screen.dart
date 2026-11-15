@@ -4,6 +4,7 @@ import 'add_brew_screen.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
+import '../models/taste_rating.dart';
 import 'add_rating_screen.dart';
 
 class HomeScreen extends StatefulWidget { // StatefulWidget means the screen can update
@@ -16,6 +17,7 @@ class HomeScreen extends StatefulWidget { // StatefulWidget means the screen can
 class _HomeScreenState extends State<HomeScreen> {
   List<Bean> myBeans = [];
   List<Brew> myBrews = [];
+  List<TasteRating> myRatings = [];
   bool _showingBeans = true;
   bool isLoading = true;
 
@@ -29,28 +31,48 @@ Future<void> refreshBeans() async {
   setState(() => isLoading = true);
   myBeans = await DatabaseHelper.instance.getBeans();
   myBrews = await DatabaseHelper.instance.getBrews();
+  myRatings = await DatabaseHelper.instance.getTasteRatings();
   myBrews.sort((a, b) => (b.date ?? DateTime.now()).compareTo(a.date ?? DateTime.now()));
   setState(() => isLoading = false);
 }
 @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 1. Add a soft off-white background so the white cards actually stand out
+      backgroundColor: const Color(0xFFF9F9F9), 
+      
       body: CustomScrollView(
         slivers: [
-          // Header
-          const SliverAppBar(
-            floating: true, // Makes the header reappear as soon as we scroll up
-            title: Text(
-              'Good Morning', 
-              style: TextStyle(fontWeight: FontWeight.bold),
+          SliverAppBar(
+            expandedHeight: 120.0,
+            floating: false,
+            pinned: true, // Keeps "Good Morning" visible when you scroll down
+            backgroundColor: Colors.brown[800],
+            flexibleSpace: FlexibleSpaceBar(
+              titlePadding: const EdgeInsets.only(left: 16.0, bottom: 16.0),
+              title: const Text(
+                'Good Morning', 
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+              background: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF5D4037), Color(0xFF3E2723)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+              ),
             ),
-            actions: [
+            actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16.0),
-                child: Icon(Icons.account_circle, size: 32), // Place for profile/settings
+                child: Icon(Icons.account_circle, size: 32, color: Colors.white), 
               ),
             ],
           ),
+
+          // ... leave the rest of your CustomScrollView exactly the same!
 
           //The Toggle Buttons (Beans vs Brews)
           SliverToBoxAdapter(
@@ -244,6 +266,7 @@ Widget _buildBeansGrid() {
           final brew = myBrews[index];
           final matchingBean = myBeans.where((b) => b.id == brew.beanId).firstOrNull;
           final beanName = matchingBean != null ? matchingBean.brand : 'Unknown Bean';
+          final brewRating = myRatings.where((r) => r.brewId == brew.id).firstOrNull;
 
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -288,19 +311,34 @@ Widget _buildBeansGrid() {
               );
             }
           ),
+
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (brewRating != null)
+                    Text(
+                      '${brewRating.overallScore}/10', 
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
+                    ),
+                  
+                  //The Star Button
                   IconButton(
-                    icon: const Icon(Icons.star_border, color: Colors.orange),
+                    // Changes to a solid star if a rating was found
+                    icon: Icon(
+                      brewRating != null ? Icons.star : Icons.star_border, 
+                      color: Colors.orange,
+                    ),
                     onPressed: () async {
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => AddRatingScreen(brew: brew),
+                          builder: (context) => AddRatingScreen(
+                            brew: brew,
+                            existingRating: brewRating,
+                          ),
                         ),
                       );
-                      // In the future, we will refresh here to show a filled star if rated!
+                      refreshBeans(); 
                     },
                   ),
                   const Icon(Icons.chevron_right, color: Colors.grey),
