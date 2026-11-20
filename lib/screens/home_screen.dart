@@ -6,6 +6,7 @@ import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import 'add_rating_screen.dart';
+import 'equipment_screen.dart';
 
 class HomeScreen extends StatefulWidget { // StatefulWidget means the screen can update
   const HomeScreen({super.key});
@@ -123,9 +124,23 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: const [
               Padding(
                 padding: EdgeInsets.only(right: 16.0),
-                child: Icon(Icons.account_circle, size: 32, color: Colors.white), 
+                child: Icon(Icons.account_circle, size: 32, color: Colors.white),
               ),
             ],
+          ),
+
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 0),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.coffee_maker_outlined),
+                label: const Text('My Equipment'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const EquipmentScreen()),
+                ),
+              ),
+            ),
           ),
 
           //The Toggle Buttons (Beans vs Brews)
