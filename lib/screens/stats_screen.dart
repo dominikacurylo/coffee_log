@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 
 class StatsScreen extends StatelessWidget {
   const StatsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color(0xFFF9F9F9),
-      body: Center(
-        child: Text('Insights will appear here!', style: TextStyle(fontSize: 18, color: Colors.grey)),
-      ),
+    return Center(
+      child: Text('Insights will appear here!', style: TextStyle(fontSize: 18, color: context.pantry.muted)),
     );
   }
 }

@@ -65,7 +65,6 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
           min: 1,
           max: 10,
           divisions: 9, // Creates distinct "snapping" points for 1-10
-          activeColor: Colors.brown,
           onChanged: onChanged,
         ),
         const SizedBox(height: 8),
