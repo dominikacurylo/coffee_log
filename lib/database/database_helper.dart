@@ -246,6 +246,20 @@ Future<List<int>> getEquipmentIdsForBrew(int brewId) async {
   return rows.map((r) => r['equipmentId'] as int).toList();
 }
 
+// brewId -> equipment names, for showing on brew cards.
+Future<Map<int, List<String>>> getEquipmentNamesByBrew() async {
+  Database db = await instance.database;
+  final rows = await db.rawQuery('''
+    SELECT be.brewId, e.brand, e.name
+    FROM Brew_Equipment be JOIN Equipment e ON e.id = be.equipmentId
+  ''');
+  final result = <int, List<String>>{};
+  for (final r in rows) {
+    result.putIfAbsent(r['brewId'] as int, () => []).add('${r['brand']} ${r['name']}');
+  }
+  return result;
+}
+
 // Replaces the brew's equipment list with the given ids.
 Future<void> setBrewEquipment(int brewId, Iterable<int> equipmentIds) async {
   Database db = await instance.database;
