@@ -243,7 +243,7 @@ class _BrewsScreenState extends State<BrewsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${b.method} · ${_beanName(b)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text('${brewTitle(b)} · ${_beanName(b)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   Text([brewSpec(b), if (when.isNotEmpty) when].join(' · '), style: TextStyle(color: c.muted, fontSize: 12)),
                   if (equipment != null)
                     Text(equipment.join(', '), style: TextStyle(color: c.accent, fontSize: 11.5)),

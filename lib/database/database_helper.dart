@@ -26,7 +26,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 3,
+    version: 4,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -62,6 +62,10 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
   // v2 -> v3: finished bags move to a separate shelf.
   if (oldVersion < 3) {
     await db.execute('ALTER TABLE Bean ADD COLUMN isFinished INTEGER NOT NULL DEFAULT 0');
+  }
+  // v3 -> v4: milk drinks are kept apart from black coffee.
+  if (oldVersion < 4) {
+    await db.execute('ALTER TABLE Brew ADD COLUMN withMilk INTEGER NOT NULL DEFAULT 0');
   }
 }
 Future<void> _createTables(Database db, int version) async {
@@ -106,6 +110,7 @@ waterType TEXT,
 brewTimeSeconds INTEGER,
 yieldGrams REAL,
 notes TEXT,
+withMilk INTEGER NOT NULL DEFAULT 0,
 FOREIGN KEY (beanId) REFERENCES Bean(id)
 )
 ''');

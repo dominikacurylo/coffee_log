@@ -310,7 +310,7 @@ class _BeanScreenState extends State<BeanScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(x.method, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  Text(brewTitle(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                   Text([brewSpec(x), if (x.grindSetting.isNotEmpty) 'grind ${x.grindSetting}'].join(' · '),
                       style: TextStyle(color: c.muted, fontSize: 12)),
                 ],

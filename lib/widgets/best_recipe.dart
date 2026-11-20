@@ -30,7 +30,7 @@ class BestRecipe extends StatelessWidget {
         Text('BEST RECIPE · ${stats.bestScore}/10',
             style: TextStyle(color: c.accent, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
         const SizedBox(height: 2),
-        Text('${best.method} · ${brewSpec(best)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        Text('${brewTitle(best)} · ${brewSpec(best)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         if (extras.isNotEmpty) Text(extras.join(' · '), style: TextStyle(color: c.muted, fontSize: 12)),
       ],
     );
