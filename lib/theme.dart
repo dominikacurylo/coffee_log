@@ -59,6 +59,14 @@ class PantryColors extends ThemeExtension<PantryColors> {
   PantryColors lerp(PantryColors? other, double t) => t < 0.5 ? this : (other ?? this);
 }
 
+// Greys out finished bags. A colour matrix stays inside its box, unlike a saturation blend.
+const greyscale = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0, 0, 0, 1, 0,
+]);
+
 extension PantryTheme on BuildContext {
   PantryColors get pantry => Theme.of(this).extension<PantryColors>()!;
 }

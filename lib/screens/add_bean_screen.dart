@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../models/bean.dart';
 import '../database/database_helper.dart';
 
@@ -17,10 +18,12 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
   final TextEditingController _roastLevelController = TextEditingController();
   final TextEditingController _blendDetailsController = TextEditingController();
   bool _isBlend = false;
+  late DateTime _roastDate;
 
   @override
   void initState() {
     super.initState();
+    _roastDate = DateTime.tryParse(widget.existingBean?.roastDate ?? '') ?? DateUtils.dateOnly(DateTime.now());
     if(widget.existingBean != null) {
       final bean = widget.existingBean!;
       _brandController.text = bean.brand;
@@ -100,7 +103,26 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
             controller: _roastLevelController,
             decoration: const InputDecoration(labelText: 'Roast Level (e.g., Light, Medium)'),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+
+          // Printed on the bag; the bean page uses it to show how fresh the coffee is.
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Roast date'),
+            subtitle: Text(DateFormat('d MMM yyyy').format(_roastDate)),
+            trailing: const Icon(Icons.calendar_today),
+            onTap: () async {
+              final now = DateTime.now();
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _roastDate.isAfter(now) ? now : _roastDate,
+                firstDate: DateTime(now.year - 2),
+                lastDate: now,
+              );
+              if (picked != null) setState(() => _roastDate = picked);
+            },
+          ),
+          const SizedBox(height: 8),
 
           SwitchListTile(
             title: const Text('Blend'),
@@ -147,9 +169,10 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
                 region: widget.existingBean?.region,
                 altitude: widget.existingBean?.altitude,
                 process: widget.existingBean?.process,
-                roastDate: widget.existingBean?.roastDate ?? DateTime.now().toIso8601String(),
+                roastDate: _roastDate.toIso8601String(),
                 isBlend: _isBlend ? 1 : 0,
                 notes: _isBlend ? _blendDetailsController.text : null, // Converts the true/false switch into SQLite's 1 or 0
+                isFinished: widget.existingBean?.isFinished ?? 0,
               );
 
               if (widget.existingBean == null) {

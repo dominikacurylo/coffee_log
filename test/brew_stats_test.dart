@@ -37,6 +37,19 @@ void main() {
     expect(s.avgScore, isNull);
   });
 
+  test('days since roast ignores the time of day', () {
+    expect(daysSinceRoast('2026-11-08T23:50:00.000', DateTime(2026, 11, 20, 0, 10)), 12);
+    expect(daysSinceRoast('not a date', DateTime(2026, 11, 20)), isNull);
+  });
+
+  test('roast stage boundaries', () {
+    expect(roastStage(6), 'Resting');
+    expect(roastStage(7), 'Peak');
+    expect(roastStage(21), 'Peak');
+    expect(roastStage(22), 'Good');
+    expect(roastStage(36), 'Past peak');
+  });
+
   test('brewSpec shows output in the right form per method', () {
     expect(brewSpec(brews.first), '15 g / 250 g');
     final esp = Brew(method: 'Espresso', grindSetting: '7', coffeeGrams: 18, yieldGrams: 40.5);
