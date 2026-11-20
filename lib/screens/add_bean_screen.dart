@@ -35,11 +35,46 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
     }
   }
   @override
+  void dispose() {
+    _brandController.dispose();
+    _nameController.dispose();
+    _countryController.dispose();
+    _roastLevelController.dispose();
+    _blendDetailsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete bean?'),
+        content: const Text('Brews made with this bean are kept, but will show as "Unknown Bean".'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await DatabaseHelper.instance.deleteBean(widget.existingBean!.id!);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.existingBean == null? 'Add New Bean' : 'Edit Bean'),
-      ), 
+        actions: [
+          if (widget.existingBean != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Delete bean',
+              onPressed: _confirmDelete,
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
@@ -89,10 +124,10 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
 
           ElevatedButton(
             onPressed: () async {
-              final brandText = _brandController.text;
-              final nameText = _nameController.text;
-              final countryText = _countryController.text;
-              final roastLevelText = _roastLevelController.text;
+              final brandText = _brandController.text.trim();
+              final nameText = _nameController.text.trim();
+              final countryText = _countryController.text.trim();
+              final roastLevelText = _roastLevelController.text.trim();
 
               if (brandText.isEmpty || countryText.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -108,6 +143,10 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
                 name: nameText.isEmpty ? null : nameText, 
                 country: countryText,
                 roastLevel: roastLevelText.isEmpty ? 'Unknown' : roastLevelText,
+                // region/altitude/process have no input field yet; keep them when editing
+                region: widget.existingBean?.region,
+                altitude: widget.existingBean?.altitude,
+                process: widget.existingBean?.process,
                 roastDate: widget.existingBean?.roastDate ?? DateTime.now().toIso8601String(),
                 isBlend: _isBlend ? 1 : 0,
                 notes: _isBlend ? _blendDetailsController.text : null, // Converts the true/false switch into SQLite's 1 or 0

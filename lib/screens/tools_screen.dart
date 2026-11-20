@@ -8,7 +8,7 @@ class ToolsScreen extends StatelessWidget {
     return const Scaffold(
       backgroundColor: Color(0xFFF9F9F9),
       body: Center(
-        child: Text('Statystyki pojawią się tutaj!', style: TextStyle(fontSize: 18, color: Colors.grey)),
+        child: Text('Brew tools will appear here!', style: TextStyle(fontSize: 18, color: Colors.grey)),
       ),
     );
   }

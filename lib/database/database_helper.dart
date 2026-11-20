@@ -26,9 +26,39 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 1,
+    version: 2,
     onCreate: _createTables,
+    onUpgrade: _upgradeTables,
+    // Runs after create/upgrade, so the migration below is not blocked by foreign keys
+    onOpen: (db) => db.execute('PRAGMA foreign_keys = ON'),
   );
+}
+
+// v1 -> v2: Brew.beanId was NOT NULL, but the app lets you save a brew without a bean.
+// SQLite cannot change a column constraint, so rebuild the table and copy the rows over.
+Future<void> _upgradeTables(Database db, int oldVersion, int newVersion) async {
+  if (oldVersion < 2) {
+    await db.execute('''
+CREATE TABLE Brew_new (
+id INTEGER PRIMARY KEY AUTOINCREMENT,
+method TEXT NOT NULL,
+beanId INTEGER,
+date TEXT,
+grindSetting TEXT NOT NULL,
+coffeeGrams REAL,
+waterGrams REAL,
+waterTemp REAL,
+waterType TEXT,
+brewTimeSeconds INTEGER,
+yieldGrams REAL,
+notes TEXT,
+FOREIGN KEY (beanId) REFERENCES Bean(id)
+)
+''');
+    await db.execute('INSERT INTO Brew_new SELECT * FROM Brew');
+    await db.execute('DROP TABLE Brew');
+    await db.execute('ALTER TABLE Brew_new RENAME TO Brew');
+  }
 }
 Future<void> _createTables(Database db, int version) async {
   await db.execute('''
@@ -61,7 +91,7 @@ await db.execute('''
 CREATE TABLE Brew (
 id INTEGER PRIMARY KEY AUTOINCREMENT,
 method TEXT NOT NULL,
-beanId INTEGER NOT NULL,
+beanId INTEGER,
 date TEXT,
 grindSetting TEXT NOT NULL,
 coffeeGrams REAL,
@@ -128,13 +158,23 @@ Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user
   });
 }
 
+// Brews of a deleted bean are kept (they show as "Unknown Bean"), only the link is cleared.
 Future<int> deleteBean(int id) async {
   Database db = await instance.database;
-  return await db.delete(
-    'Bean',
-    where: 'id = ?',
-    whereArgs: [id],
-  );
+  return await db.transaction((txn) async {
+    await txn.update('Brew', {'beanId': null}, where: 'beanId = ?', whereArgs: [id]);
+    return await txn.delete('Bean', where: 'id = ?', whereArgs: [id]);
+  });
+}
+
+// Deletes the brew together with its rating and equipment links.
+Future<int> deleteBrew(int id) async {
+  Database db = await instance.database;
+  return await db.transaction((txn) async {
+    await txn.delete('TasteRating', where: 'brewId = ?', whereArgs: [id]);
+    await txn.delete('Brew_Equipment', where: 'brewId = ?', whereArgs: [id]);
+    return await txn.delete('Brew', where: 'id = ?', whereArgs: [id]);
+  });
 }
 
 Future<int> updateBean(Bean bean) async {
