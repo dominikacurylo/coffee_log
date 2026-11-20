@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/brew.dart';
 import '../models/bean.dart';
+import '../models/equipment.dart';
 import '../database/database_helper.dart';
 
 class AddBrewScreen extends StatefulWidget {
@@ -26,6 +27,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   String _selectedMethod = 'Filter' ;
   int? _selectedBeanId;
   List<Bean> _availableBeans = [];
+  List<Equipment> _availableEquipment = [];
+  final Set<int> _selectedEquipmentIds = {};
 
   @override
   void initState() {
@@ -82,9 +85,14 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
 Future<void> _loadBeans() async {
   final beans = await DatabaseHelper.instance.getBeans();
+  final equipment = await DatabaseHelper.instance.getEquipment();
+  final brewId = widget.existingBrew?.id;
+  final linkedIds = brewId == null ? <int>[] : await DatabaseHelper.instance.getEquipmentIdsForBrew(brewId);
   if (!mounted) return;
   setState(() {
     _availableBeans = beans;
+    _availableEquipment = equipment;
+    _selectedEquipmentIds.addAll(linkedIds);
     // If the selected bean was deleted, reset to null
     if (_selectedBeanId != null && !_availableBeans.any((b) => b.id == _selectedBeanId)) {
       _selectedBeanId = null;
@@ -178,6 +186,23 @@ Future<void> _loadBeans() async {
           ),
           const SizedBox(height: 16),
 
+          if (_availableEquipment.isNotEmpty) ...[
+            const Text('Equipment (Optional)', style: TextStyle(color: Colors.black54)),
+            Wrap(
+              spacing: 8,
+              children: _availableEquipment.map((e) {
+                return FilterChip(
+                  label: Text('${e.brand} ${e.name}'),
+                  selected: _selectedEquipmentIds.contains(e.id),
+                  onSelected: (selected) => setState(() {
+                    selected ? _selectedEquipmentIds.add(e.id!) : _selectedEquipmentIds.remove(e.id);
+                  }),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           TextField(
             controller: _grindController,
             decoration: const InputDecoration(labelText: 'Grind Setting (Required)'),
@@ -249,11 +274,14 @@ Future<void> _loadBeans() async {
                 waterType: widget.existingBrew?.waterType,
                 notes: widget.existingBrew?.notes,
               );
+              final int brewId;
               if(widget.existingBrew == null || widget.isRepeat) {
-                await DatabaseHelper.instance.insertBrew(newBrew);
+                brewId = await DatabaseHelper.instance.insertBrew(newBrew);
               } else {
                 await DatabaseHelper.instance.updateBrew(newBrew);
+                brewId = newBrew.id!;
               }
+              await DatabaseHelper.instance.setBrewEquipment(brewId, _selectedEquipmentIds);
               if(context.mounted) {
                 Navigator.pop(context);
               }
