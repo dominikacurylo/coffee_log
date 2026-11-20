@@ -43,13 +43,13 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
       _isFavourite = rating.favourite == 1; // SQLite uses 1 for true
       _hasMilk = rating.milk == 1;
       _notesController.text = rating.notes ?? '';
-      if (widget.brew.id == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cannot rate an unsaved brew')),
-      );
-      return;
-}
     }
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
   }
   // A helper function to quickly build slider rows
   Widget _buildTasteSlider(String label, double value, ValueChanged<double> onChanged) {
@@ -142,6 +142,9 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
                 strength: _strength.toInt(),
                 milk: _hasMilk ? 1 : 0,
                 favourite: _isFavourite ? 1 : 0,
+                // No input fields for these yet; keep them so editing does not erase them
+                aftertaste: widget.existingRating?.aftertaste,
+                flavorTaste: widget.existingRating?.flavorTaste,
                 notes: _notesController.text.isEmpty ? null : _notesController.text,
               );
 

@@ -21,6 +21,55 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showingBeans = true;
   bool isLoading = true;
 
+  //Search and Filter State
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedMethodFilter = 'All'; // 'All', 'Filter', 'Espresso', 'Cold Brew'
+  String _selectedBeanFilter = 'All';   // 'All', 'Single Origin', 'Blend'
+
+  //Getters for Filtered Data
+  List<Bean> get filteredBeans {
+    return myBeans.where((bean) {
+      final matchesSearch = _searchQuery.isEmpty ||
+          bean.brand.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          bean.country.toLowerCase().contains(_searchQuery.toLowerCase());
+
+      bool matchesFilter = true;
+      if (_selectedBeanFilter == 'Single Origin') {
+        matchesFilter = bean.isBlend == 0;
+      } else if (_selectedBeanFilter == 'Blend') {
+        matchesFilter = bean.isBlend == 1;
+      }
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+  }
+
+  List<Brew> get filteredBrews {
+    return myBrews.where((brew) {
+      // Find bean name for searching
+      final matchingBean = myBeans.where((b) => b.id == brew.beanId).firstOrNull;
+      final beanName = matchingBean?.brand ?? '';
+
+      // 1. Text Search match (method or bean brand)
+      final matchesSearch = _searchQuery.isEmpty ||
+          brew.method.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          beanName.toLowerCase().contains(_searchQuery.toLowerCase());
+
+      // 2. Method filter match
+      final matchesFilter = _selectedMethodFilter == 'All' ||
+          brew.method.toLowerCase() == _selectedMethodFilter.toLowerCase();
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+  }
+
+    @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -122,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
+          _buildSearchAndFilterBar(),
 
           //Content Area (Grid or List)
           _showingBeans 
@@ -152,7 +202,7 @@ floatingActionButton: FloatingActionButton(
     );
   }
   Widget _buildBeansGrid() {
-    if (myBeans.isEmpty) {
+    if (filteredBeans.isEmpty) {
       return const SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.all(32.0),
@@ -173,7 +223,7 @@ floatingActionButton: FloatingActionButton(
         ),
         delegate: SliverChildBuilderDelegate(
           (BuildContext context, int index) {
-            final bean = myBeans[index];
+            final bean = filteredBeans[index];
 
             return GestureDetector(
               onTap: () async {
@@ -240,7 +290,7 @@ floatingActionButton: FloatingActionButton(
               ),
             );
           },
-          childCount: myBeans.length,
+          childCount: filteredBeans.length,
         ),
       ),
     );
@@ -249,7 +299,7 @@ floatingActionButton: FloatingActionButton(
   // Function to build the Brew List
   // Function to build the Brew List
     Widget _buildBrewsList() {
-    if (myBrews.isEmpty) {
+    if (filteredBrews.isEmpty) {
       return const SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.all(32.0),
@@ -263,7 +313,7 @@ floatingActionButton: FloatingActionButton(
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (BuildContext context, int index) {
-          final brew = myBrews[index];
+          final brew = filteredBrews[index];
           final matchingBean = myBeans.where((b) => b.id == brew.beanId).firstOrNull;
           final beanName = matchingBean != null ? matchingBean.brand : 'Unknown Bean';
           final brewRating = myRatings.where((r) => r.brewId == brew.id).firstOrNull;
@@ -284,7 +334,7 @@ floatingActionButton: FloatingActionButton(
           if (index == 0) {
             showSeparator = true;
           } else {
-            final previousBrew = myBrews[index - 1];
+            final previousBrew = filteredBrews[index - 1];
             String previousDate = 'Unknown Date';
             if (previousBrew.date != null) {
               final prevDateStr = previousBrew.date!.toString();
@@ -417,7 +467,100 @@ floatingActionButton: FloatingActionButton(
 
           return brewCard;
         },
-        childCount: myBrews.length,
+        childCount: filteredBrews.length,
+      ),
+    );
+  }
+
+    Widget _buildSearchAndFilterBar() {
+    final methodOptions = ['All', 'Filter', 'Espresso', 'Cold Brew'];
+    final beanOptions = ['All', 'Single Origin', 'Blend'];
+    final currentOptions = _showingBeans ? beanOptions : methodOptions;
+    final currentSelection = _showingBeans ? _selectedBeanFilter : _selectedMethodFilter;
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+        child: Column(
+          children: [
+            // Search Input Field
+            TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value;
+                });
+              },
+              decoration: InputDecoration(
+                hintText: _showingBeans ? 'Search beans (brand, country)...' : 'Search brews (method, bean)...',
+                prefixIcon: const Icon(Icons.search, size: 20, color: Colors.brown),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            _searchQuery = '';
+                          });
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Horizontal Filter Chips
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: currentOptions.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final option = currentOptions[index];
+                  final isSelected = option == currentSelection;
+
+                  return ChoiceChip(
+                    label: Text(option),
+                    selected: isSelected,
+                    selectedColor: Colors.brown,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : Colors.black87,
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: isSelected ? Colors.brown : Colors.grey.shade300,
+                    ),
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() {
+                          if (_showingBeans) {
+                            _selectedBeanFilter = option;
+                          } else {
+                            _selectedMethodFilter = option;
+                          }
+                        });
+                      }
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
