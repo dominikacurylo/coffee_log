@@ -5,8 +5,10 @@ import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../theme.dart';
+import '../widgets/best_recipe.dart';
 import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
+import 'bean_screen.dart';
 
 // Home tab: the bean shelf, or a first-step screen when no beans are saved.
 class PantryScreen extends StatefulWidget {
@@ -25,6 +27,7 @@ class _PantryScreenState extends State<PantryScreen> {
   List<Brew> _brews = [];
   List<TasteRating> _ratings = [];
   bool _loading = true;
+  bool _finished = false; // which shelf is shown: on the shelf, or finished bags
   int _selected = 0;
 
   @override
@@ -76,7 +79,7 @@ class _PantryScreenState extends State<PantryScreen> {
               ],
             ),
           ),
-          if (_beans.isEmpty) ..._empty(c) else ..._shelfView(c),
+          if (_beans.isEmpty) ..._empty(c) else ...[_segment(c), ..._shelfView(c)],
         ],
       ),
     );
@@ -84,14 +87,77 @@ class _PantryScreenState extends State<PantryScreen> {
 
   // ---------- shelf ----------
 
+  Widget _segment(PantryColors c) {
+    final onShelf = _beans.where((b) => b.isFinished == 0).length;
+    Widget tab(String label, bool finished) {
+      final on = _finished == finished;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            onTap: () {
+              if (_shelf.hasClients) _shelf.jumpToPage(0); // start the other shelf at its first bag
+              setState(() {
+                _finished = finished;
+                _selected = 0;
+              });
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: on ? c.card : Colors.transparent,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: on ? c.ink : c.muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(20)),
+      child: Row(children: [
+        tab('On the shelf · $onShelf', false),
+        tab('Finished · ${_beans.length - onShelf}', true),
+      ]),
+    );
+  }
+
   List<Widget> _shelfView(PantryColors c) {
-    final index = _selected.clamp(0, _beans.length - 1);
+    final shown = _beans.where((b) => (b.isFinished == 1) == _finished).toList();
+    if (shown.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
+          child: Text(
+            _finished
+                ? 'No finished bags yet. When a bag runs out, mark it as finished on its bean page and it moves here with its history.'
+                : 'Every bag is finished. Add a new bean to fill the shelf.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 13.5),
+          ),
+        ),
+        if (!_finished)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: ElevatedButton(onPressed: () => widget.onOpen(const AddBeanScreen()), child: const Text('Add a bean')),
+          ),
+      ];
+    }
+    final index = _selected.clamp(0, shown.length - 1);
     return [
       SizedBox(
         height: 184,
         child: PageView.builder(
           controller: _shelf,
-          itemCount: _beans.length,
+          itemCount: shown.length,
           onPageChanged: (i) => setState(() => _selected = i),
           itemBuilder: (context, i) => AnimatedBuilder(
             animation: _shelf,
@@ -113,18 +179,22 @@ class _PantryScreenState extends State<PantryScreen> {
               );
             },
             child: GestureDetector(
-              onTap: () => _shelf.animateToPage(i, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
-              child: _bag(_beans[i]),
+              // Tap the bag in the middle to open it; tap a side bag to bring it to the middle.
+              onTap: () => i == index
+                  ? widget.onOpen(BeanScreen(beanId: shown[i].id!))
+                  : _shelf.animateToPage(i, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+              child: _bag(shown[i]),
             ),
           ),
         ),
       ),
       _plank(c),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _detail(c, _beans[index])),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _detail(c, shown[index])),
     ];
   }
 
   Widget _bag(Bean b) {
+    final photo = Image.asset('assets/images/bean_placeholder.jpg', fit: BoxFit.cover, cacheWidth: 300);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 14),
       child: DecoratedBox(
@@ -137,7 +207,7 @@ class _PantryScreenState extends State<PantryScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset('assets/images/bean_placeholder.jpg', fit: BoxFit.cover, cacheWidth: 300),
+              b.isFinished == 1 ? ColorFiltered(colorFilter: greyscale, child: photo) : photo,
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -210,31 +280,6 @@ class _PantryScreenState extends State<PantryScreen> {
 
   Widget _recipeCard(PantryColors c, Bean b, BeanStats s) {
     final best = s.best;
-    final Widget body;
-    if (best != null) {
-      final extras = [
-        if (best.grindSetting.isNotEmpty) 'grind ${best.grindSetting}',
-        if (best.waterTemp != null) '${best.waterTemp!.round()} °C',
-      ];
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('BEST RECIPE · ${s.bestScore}/10',
-              style: TextStyle(color: c.accent, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-          const SizedBox(height: 2),
-          Text('${best.method} · ${brewSpec(best)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          if (extras.isNotEmpty) Text(extras.join(' · '), style: TextStyle(color: c.muted, fontSize: 12)),
-        ],
-      );
-    } else {
-      body = Text(
-        s.brewCount == 0
-            ? 'No brews with this bean yet.'
-            : '${s.brewCount} ${s.brewCount == 1 ? 'brew' : 'brews'}, none rated yet. Rate one to see your best recipe here.',
-        style: TextStyle(color: c.muted, fontSize: 13),
-      );
-    }
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -242,18 +287,18 @@ class _PantryScreenState extends State<PantryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          body,
+          BestRecipe(stats: s),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               TextButton(
-                onPressed: () => widget.onOpen(AddBeanScreen(existingBean: b)),
-                child: const Text('Edit bean'),
+                onPressed: () => widget.onOpen(BeanScreen(beanId: b.id!)),
+                child: const Text('Open bean'),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
-                onPressed: () => widget.onOpen(best != null ? AddBrewScreen(existingBrew: best, isRepeat: true) : const AddBrewScreen()),
+                onPressed: () => widget.onOpen(best != null ? AddBrewScreen(existingBrew: best, isRepeat: true) : AddBrewScreen(beanId: b.id)),
                 child: Text(best != null ? 'Brew again' : 'Log a brew'),
               ),
             ],

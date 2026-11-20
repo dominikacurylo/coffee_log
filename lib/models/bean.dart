@@ -10,6 +10,7 @@ class Bean {
   final String roastDate;
   final int isBlend;
   final String? notes;
+  final int isFinished; // 1 when the bag is empty; it moves to the Finished shelf
 
   Bean ({
     this.id,
@@ -22,9 +23,25 @@ class Bean {
     required this.roastLevel,
     required this.roastDate,
     required this.isBlend,
-    this.notes, 
+    this.notes,
+    this.isFinished = 0,
   });
-  
+
+  Bean withFinished(bool finished) => Bean(
+        id: id,
+        brand: brand,
+        name: name,
+        country: country,
+        region: region,
+        altitude: altitude,
+        process: process,
+        roastLevel: roastLevel,
+        roastDate: roastDate,
+        isBlend: isBlend,
+        notes: notes,
+        isFinished: finished ? 1 : 0,
+      );
+
 Map<String, dynamic> toMap(){
    return {
     'id': id,
@@ -38,6 +55,7 @@ Map<String, dynamic> toMap(){
     'roastDate' : roastDate,
     'isBlend' : isBlend,
     'notes' : notes,
+    'isFinished' : isFinished,
     };
 }
 factory Bean.fromMap(Map<String, dynamic> map) {
@@ -53,6 +71,7 @@ factory Bean.fromMap(Map<String, dynamic> map) {
     roastDate: map['roastDate'] as String,
     isBlend: map['isBlend'] as int,
     notes: map['notes'] as String?,
+    isFinished: (map['isFinished'] as int?) ?? 0,
   );
 }
 }

@@ -12,6 +12,16 @@ String brewSpec(Brew b) {
   return b.method == 'Espresso' ? '$coffee → ${_n(out)} g' : '$coffee / ${_n(out)} g';
 }
 
+// Whole days between the roast date and today, or null if the date can't be read.
+int? daysSinceRoast(String roastDate, DateTime today) {
+  final d = DateTime.tryParse(roastDate);
+  if (d == null) return null;
+  return DateTime(today.year, today.month, today.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+}
+
+// Rough freshness of roasted beans for brewing.
+String roastStage(int days) => days < 7 ? 'Resting' : (days <= 21 ? 'Peak' : (days <= 35 ? 'Good' : 'Past peak'));
+
 class BeanStats {
   const BeanStats({required this.brewCount, this.avgScore, this.best, this.bestScore});
   final int brewCount;

@@ -7,7 +7,8 @@ import '../database/database_helper.dart';
 class AddBrewScreen extends StatefulWidget {
   final Brew? existingBrew;
   final bool isRepeat;
-  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false});
+  final int? beanId; // pre-selects a bean for a new brew
+  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false, this.beanId});
   
   @override
   State<AddBrewScreen> createState() => _AddBrewScreenState();
@@ -34,6 +35,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   void initState() {
     super.initState();
     _loadBeans();
+    _selectedBeanId = widget.beanId;
     if(widget.existingBrew != null) {
       final brew = widget.existingBrew!;
       _selectedMethod = brew.method;
