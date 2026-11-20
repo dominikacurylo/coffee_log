@@ -19,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Bean> myBeans = [];
   List<Brew> myBrews = [];
   List<TasteRating> myRatings = [];
+  Map<int, List<String>> _equipmentByBrew = {};
   bool _showingBeans = true;
   bool isLoading = true;
 
@@ -83,12 +84,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final beans = await DatabaseHelper.instance.getBeans();
     final brews = await DatabaseHelper.instance.getBrews();
     final ratings = await DatabaseHelper.instance.getTasteRatings();
+    final equipmentByBrew = await DatabaseHelper.instance.getEquipmentNamesByBrew();
     brews.sort((a, b) => (b.date ?? DateTime(2000)).compareTo(a.date ?? DateTime(2000)));
     if (!mounted) return;
     setState(() {
       myBeans = beans;
       myBrews = brews;
       myRatings = ratings;
+      _equipmentByBrew = equipmentByBrew;
       isLoading = false;
     });
   }
@@ -121,26 +124,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            actions: const [
-              Padding(
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.coffee_maker_outlined, color: Colors.white),
+                tooltip: 'My equipment',
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const EquipmentScreen()),
+                  );
+                  if (mounted) refreshBeans();
+                },
+              ),
+              const Padding(
                 padding: EdgeInsets.only(right: 16.0),
                 child: Icon(Icons.account_circle, size: 32, color: Colors.white),
               ),
             ],
-          ),
-
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 0),
-              child: FilledButton.tonalIcon(
-                icon: const Icon(Icons.coffee_maker_outlined),
-                label: const Text('My Equipment'),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const EquipmentScreen()),
-                ),
-              ),
-            ),
           ),
 
           //The Toggle Buttons (Beans vs Brews)
@@ -397,6 +397,8 @@ floatingActionButton: FloatingActionButton(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(gramsText),
+                      if (_equipmentByBrew[brew.id] != null)
+                        Text(_equipmentByBrew[brew.id]!.join(', '), style: const TextStyle(fontSize: 12, color: Colors.brown)),
                       if (timeString.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(timeString, style: const TextStyle(fontSize: 12, color: Colors.grey)),
