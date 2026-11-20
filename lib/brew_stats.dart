@@ -12,6 +12,23 @@ String brewSpec(Brew b) {
   return b.method == 'Espresso' ? '$coffee → ${_n(out)} g' : '$coffee / ${_n(out)} g';
 }
 
+// "Espresso + milk" for milk drinks, so they never look like a black espresso.
+String brewTitle(Brew b) => b.withMilk == 1 ? '${b.method} + milk' : b.method;
+
+// Reads "2:45" or "165" (seconds). Null for empty or unreadable text.
+int? parseBrewTime(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return null;
+  final parts = t.split(':');
+  if (parts.length == 1) return int.tryParse(t);
+  if (parts.length != 2) return null;
+  final m = int.tryParse(parts[0]), s = int.tryParse(parts[1]);
+  if (m == null || s == null || s >= 60) return null;
+  return m * 60 + s;
+}
+
+String formatBrewTime(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
 // Whole days between the roast date and today, or null if the date can't be read.
 int? daysSinceRoast(String roastDate, DateTime today) {
   final d = DateTime.tryParse(roastDate);

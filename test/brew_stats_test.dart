@@ -37,6 +37,21 @@ void main() {
     expect(s.avgScore, isNull);
   });
 
+  test('brew time accepts m:ss or plain seconds, rejects nonsense', () {
+    expect(parseBrewTime('2:45'), 165);
+    expect(parseBrewTime(' 28 '), 28);
+    expect(parseBrewTime(''), isNull);
+    expect(parseBrewTime('2:75'), isNull);
+    expect(parseBrewTime('abc'), isNull);
+    expect(formatBrewTime(165), '2:45');
+    expect(formatBrewTime(8), '0:08');
+  });
+
+  test('milk drinks get their own title', () {
+    expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7', withMilk: 1)), 'Espresso + milk');
+    expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7')), 'Espresso');
+  });
+
   test('days since roast ignores the time of day', () {
     expect(daysSinceRoast('2026-11-08T23:50:00.000', DateTime(2026, 11, 20, 0, 10)), 12);
     expect(daysSinceRoast('not a date', DateTime(2026, 11, 20)), isNull);

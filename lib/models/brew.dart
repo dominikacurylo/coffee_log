@@ -11,6 +11,7 @@ class Brew{
   final int? brewTimeSeconds;
   final double? yieldGrams;
   final String? notes;
+  final int withMilk; // 1 for milk drinks (cappuccino, flat white...), rated apart from black coffee
 
 Brew({
   this.id,
@@ -25,6 +26,7 @@ Brew({
   this.brewTimeSeconds,
   this.yieldGrams,
   this.notes,
+  this.withMilk = 0,
 });
 
 Map<String, dynamic> toMap(){
@@ -41,6 +43,7 @@ Map<String, dynamic> toMap(){
   'brewTimeSeconds' : brewTimeSeconds,
   'yieldGrams' : yieldGrams,
   'notes' : notes,
+  'withMilk' : withMilk,
 };
 }
 
@@ -58,6 +61,7 @@ factory Brew.fromMap(Map<String, dynamic> map){
     brewTimeSeconds : map['brewTimeSeconds'] as int?,
     yieldGrams: (map['yieldGrams'] as num?)?.toDouble(),
     notes : map['notes'] as String?,
+    withMilk: (map['withMilk'] as int?) ?? 0,
   );
   }
 }
