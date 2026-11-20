@@ -49,6 +49,37 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _grindController.dispose();
+    _coffeeGramsController.dispose();
+    _waterGramsController.dispose();
+    _tempController.dispose();
+    _timeController.dispose();
+    _yieldController.dispose();
+    super.dispose();
+  }
+
+  // Accepts "18,5" as well as "18.5" (many phone keyboards type a comma)
+  double? _parseNumber(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete brew?'),
+        content: const Text('This brew and its rating will be permanently deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await DatabaseHelper.instance.deleteBrew(widget.existingBrew!.id!);
+    if (mounted) Navigator.pop(context);
+  }
+
 Future<void> _loadBeans() async {
   final beans = await DatabaseHelper.instance.getBeans();
   if (!mounted) return;
@@ -66,7 +97,16 @@ Future<void> _loadBeans() async {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existingBrew == null? 'Add New Brew' : 'Edit Brew'),
+        title: Text(widget.existingBrew == null || widget.isRepeat ? 'Add New Brew' : 'Edit Brew'),
+        actions: [
+          // Only when editing an existing brew (not for new or repeated ones)
+          if (widget.existingBrew != null && !widget.isRepeat)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Delete brew',
+              onPressed: _confirmDelete,
+            ),
+        ],
       ),
       body: _isLoading 
       ? const Center(child: CircularProgressIndicator()) : ListView(
@@ -146,6 +186,7 @@ Future<void> _loadBeans() async {
           TextField(
             controller: _coffeeGramsController,
             decoration: const InputDecoration(labelText: 'Grams of Coffee'),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
 
           const SizedBox(height: 16),
@@ -181,7 +222,7 @@ Future<void> _loadBeans() async {
           const SizedBox(height: 32),
           ElevatedButton(
             onPressed: () async {
-              final grindText = _grindController.text;
+              final grindText = _grindController.text.trim();
 
               if (grindText.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -199,11 +240,14 @@ Future<void> _loadBeans() async {
                 beanId: _selectedBeanId,
                 date: _selectedDate,
                 grindSetting: grindText,
-                coffeeGrams: double.tryParse(_coffeeGramsController.text),
-                waterGrams: double.tryParse(_waterGramsController.text),
-                waterTemp:  double.tryParse(_tempController.text),
+                coffeeGrams: _parseNumber(_coffeeGramsController.text),
+                waterGrams: _parseNumber(_waterGramsController.text),
+                waterTemp:  _parseNumber(_tempController.text),
                 brewTimeSeconds: parsedTime,
-                yieldGrams: double.tryParse(_yieldController.text),
+                yieldGrams: _parseNumber(_yieldController.text),
+                // These have no input field yet; keep them so editing does not erase them
+                waterType: widget.existingBrew?.waterType,
+                notes: widget.existingBrew?.notes,
               );
               if(widget.existingBrew == null || widget.isRepeat) {
                 await DatabaseHelper.instance.insertBrew(newBrew);
