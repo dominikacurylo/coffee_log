@@ -187,7 +187,7 @@ Future<void> _loadBeans() async {
           const SizedBox(height: 16),
 
           if (_availableEquipment.isNotEmpty) ...[
-            const Text('Equipment (Optional)', style: TextStyle(color: Colors.black54)),
+            const Text('Equipment (Optional)'),
             Wrap(
               spacing: 8,
               children: _availableEquipment.map((e) {

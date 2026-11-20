@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/main_navigation.dart';
+import 'theme.dart';
 
 void main() {
   runApp(const CoffeeLogApp());
@@ -11,10 +12,9 @@ class CoffeeLogApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'CoffeeLog',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.brown),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      themeMode: ThemeMode.system, // follows the phone's light/dark setting
       home: const MainNavigation(),
     );
   }

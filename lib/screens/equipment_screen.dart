@@ -118,7 +118,6 @@ class _EquipmentScreenState extends State<EquipmentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F9),
       appBar: AppBar(title: const Text('My Equipment')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -130,11 +129,9 @@ class _EquipmentScreenState extends State<EquipmentScreen> {
                     final item = _items[index];
                     return Card(
                       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
-                      elevation: 0,
-                      color: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.grey.shade200),
+                        side: BorderSide(color: Theme.of(context).colorScheme.outline),
                       ),
                       child: ListTile(
                         title: Text('${item.brand} ${item.name}', style: const TextStyle(fontWeight: FontWeight.bold)),
