@@ -1,7 +1,7 @@
 class TasteRating {
   final int? id;
   final int? brewId;
-  final int overallScore;
+  final int overallScore; // 0-100; the user's own judgement, independent of the taste sliders
   final int? acidity;
   final int? sweetness;
   final int? bitterness;
@@ -12,6 +12,7 @@ class TasteRating {
   final int? milk;
   final String? flavorTaste;
   final String? notes;
+  final String? nextTime; // e.g. "Grind finer · Brew longer"; shown as a tip on the next brew of this bean
 
   TasteRating ({
     this.id,
@@ -27,6 +28,7 @@ class TasteRating {
     this.milk,
     this.flavorTaste,
     this.notes,
+    this.nextTime,
     });
 
   Map<String, dynamic> toMap() {
@@ -44,6 +46,7 @@ class TasteRating {
     'milk' : milk,
     'flavorTaste' : flavorTaste,
     'notes' : notes,
+    'nextTime' : nextTime,
   };
   }
 
@@ -62,6 +65,7 @@ class TasteRating {
       milk: map['milk'] as int?,
       flavorTaste: map['flavorTaste'] as String?,
       notes: map['notes'] as String?,
+      nextTime: map['nextTime'] as String?,
     );
   }
 }

@@ -267,7 +267,7 @@ class _PantryScreenState extends State<PantryScreen> {
         const SizedBox(height: 10),
         Row(
           children: [
-            _stat(c, s.avgScore?.toStringAsFixed(1) ?? '–', 'avg rating'),
+            _stat(c, s.avgScore?.toStringAsFixed(0) ?? '–', 'avg rating'),
             const SizedBox(width: 24),
             _stat(c, '${s.brewCount}', s.brewCount == 1 ? 'brew' : 'brews'),
           ],

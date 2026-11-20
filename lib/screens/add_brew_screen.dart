@@ -5,6 +5,7 @@ import '../brew_stats.dart';
 import '../models/brew.dart';
 import '../models/bean.dart';
 import '../models/equipment.dart';
+import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
 import '../theme.dart';
 
@@ -41,6 +42,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   bool _withMilk = false;
   int? _beanId;
   List<Bean> _beans = [];
+  List<Brew> _allBrews = []; // for the "next time" tip
+  List<TasteRating> _ratings = [];
   List<Equipment> _equipment = [];
   final Set<int> _equipmentIds = {};
   Timer? _timer;
@@ -86,12 +89,16 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   Future<void> _load() async {
     final beans = await DatabaseHelper.instance.getBeans();
+    final brews = await DatabaseHelper.instance.getBrews();
+    final ratings = await DatabaseHelper.instance.getTasteRatings();
     final equipment = await DatabaseHelper.instance.getEquipment();
     final brewId = widget.existingBrew?.id;
     final linked = brewId == null ? <int>[] : await DatabaseHelper.instance.getEquipmentIdsForBrew(brewId);
     if (!mounted) return;
     setState(() {
       _beans = beans;
+      _allBrews = brews;
+      _ratings = ratings;
       _equipment = equipment;
       _equipmentIds.addAll(linked);
       if (_beanId != null && !beans.any((b) => b.id == _beanId)) _beanId = null; // bean was deleted
@@ -262,6 +269,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
                 _beanCard(c),
+                if (_isNew) ..._tip(c),
                 _label(c, 'Method'),
                 Row(children: [
                   for (final m in _methods) ...[
@@ -301,14 +309,23 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                   ),
                 ),
                 if (_equipment.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  _label(c, 'Equipment used'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Tap everything you used for this brew.', style: TextStyle(color: c.muted, fontSize: 12.5)),
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final e in _equipment)
+                      // Type first, so "Grinder · Coffedesk 009MD2" is recognisable without remembering model names.
+                      for (final e in [..._equipment]..sort((a, b) => a.type.compareTo(b.type)))
                         FilterChip(
-                          label: Text('${e.brand} ${e.name}'),
+                          avatar: Icon(_equipmentIcon(e.type), size: 18, color: c.accent),
+                          label: Text.rich(TextSpan(children: [
+                            TextSpan(text: '${e.type} · ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            TextSpan(text: '${e.brand} ${e.name}'),
+                          ])),
                           selected: _equipmentIds.contains(e.id),
                           onSelected: (on) => setState(() => on ? _equipmentIds.add(e.id!) : _equipmentIds.remove(e.id)),
                         ),
@@ -345,6 +362,34 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
         onTap: _pickBean,
       ),
     );
+  }
+
+  IconData _equipmentIcon(String type) => switch (type) {
+        'Grinder' => Icons.grain,
+        'Brewer' => Icons.coffee_maker_outlined,
+        'Kettle' => Icons.water_drop_outlined,
+        'Scale' => Icons.scale_outlined,
+        _ => Icons.build_outlined,
+      };
+
+  // The note left when this bean was last rated, e.g. "Grind finer".
+  List<Widget> _tip(PantryColors c) {
+    final note = lastNextTime(_beanId, _allBrews, _ratings);
+    if (note == null) return const [];
+    return [
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          children: [
+            Icon(Icons.lightbulb_outline, color: c.accent, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Last time you noted: $note', style: TextStyle(color: c.ink, fontWeight: FontWeight.w600))),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget _methodTile(PantryColors c, String m) {
