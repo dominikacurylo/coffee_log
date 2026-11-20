@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/bean.dart';
 import '../database/database_helper.dart';
+import '../theme.dart';
+
+// Roast names as printed on bags. Older beans may hold free text (e.g. "Light"); it is kept until changed.
+const roastOptions = ['Espresso', 'Filter', 'Omni'];
+const processOptions = ['Washed', 'Natural', 'Honey', 'Anaerobic'];
 
 class AddBeanScreen extends StatefulWidget {
   final Bean? existingBean; //variable to hold a bean if we edit it
@@ -12,38 +17,42 @@ class AddBeanScreen extends StatefulWidget {
 }
 
 class _AddBeanScreenState extends State<AddBeanScreen> {
-  final TextEditingController _brandController = TextEditingController(); //grab text from user
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _countryController = TextEditingController();
-  final TextEditingController _roastLevelController = TextEditingController();
-  final TextEditingController _blendDetailsController = TextEditingController();
+  final _brand = TextEditingController();
+  final _name = TextEditingController();
+  final _country = TextEditingController();
+  final _region = TextEditingController();
+  final _altitude = TextEditingController();
+  final _blend = TextEditingController();
+  String? _roast;
+  String? _process;
   bool _isBlend = false;
   late DateTime _roastDate;
+
+  bool get _editing => widget.existingBean != null;
 
   @override
   void initState() {
     super.initState();
-    _roastDate = DateTime.tryParse(widget.existingBean?.roastDate ?? '') ?? DateUtils.dateOnly(DateTime.now());
-    if(widget.existingBean != null) {
-      final bean = widget.existingBean!;
-      _brandController.text = bean.brand;
-      _nameController.text = bean.name ?? '';
-      _countryController.text =bean.country;
-      _roastLevelController.text = bean.roastLevel;
-      _isBlend = bean.isBlend == 1;
-
-      if(_isBlend) {
-        _blendDetailsController.text = bean.notes ??'';
-      }
+    final b = widget.existingBean;
+    _roastDate = DateTime.tryParse(b?.roastDate ?? '') ?? DateUtils.dateOnly(DateTime.now());
+    if (b != null) {
+      _brand.text = b.brand;
+      _name.text = b.name ?? '';
+      _country.text = b.country;
+      _region.text = b.region ?? '';
+      _altitude.text = b.altitude ?? '';
+      _roast = b.roastLevel == 'Unknown' ? null : b.roastLevel;
+      _process = b.process;
+      _isBlend = b.isBlend == 1;
+      if (_isBlend) _blend.text = b.notes ?? '';
     }
   }
+
   @override
   void dispose() {
-    _brandController.dispose();
-    _nameController.dispose();
-    _countryController.dispose();
-    _roastLevelController.dispose();
-    _blendDetailsController.dispose();
+    for (final c in [_brand, _name, _country, _region, _altitude, _blend]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -52,7 +61,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete bean?'),
-        content: const Text('Brews made with this bean are kept, but will show as "Unknown Bean".'),
+        content: const Text('Brews made with this bean are kept, but will show as "No bean".'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
@@ -64,131 +73,149 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _pickRoastDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _roastDate.isAfter(now) ? now : _roastDate,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+    );
+    if (picked != null) setState(() => _roastDate = picked);
+  }
+
+  Future<void> _save() async {
+    String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    if (_brand.text.trim().isEmpty || _country.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter the roaster and the country')));
+      return;
+    }
+    final bean = Bean(
+      id: widget.existingBean?.id,
+      brand: _brand.text.trim(),
+      name: opt(_name),
+      country: _country.text.trim(),
+      region: opt(_region),
+      altitude: opt(_altitude),
+      process: _process,
+      roastLevel: _roast ?? 'Unknown',
+      roastDate: _roastDate.toIso8601String(),
+      isBlend: _isBlend ? 1 : 0,
+      notes: _isBlend ? opt(_blend) : null,
+      isFinished: widget.existingBean?.isFinished ?? 0,
+    );
+    if (_editing) {
+      await DatabaseHelper.instance.updateBean(bean);
+    } else {
+      await DatabaseHelper.instance.insertBean(bean);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.pantry;
+    // Keep an old free-text value selectable so editing never silently drops it.
+    final roasts = [...roastOptions, if (_roast != null && !roastOptions.contains(_roast)) _roast!];
+    final processes = [...processOptions, if (_process != null && !processOptions.contains(_process)) _process!];
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existingBean == null? 'Add New Bean' : 'Edit Bean'),
+        leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Close without saving', onPressed: () => Navigator.pop(context)),
+        title: Text(_editing ? 'Edit bean' : 'New bean'),
         actions: [
-          if (widget.existingBean != null)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete bean',
-              onPressed: _confirmDelete,
-            ),
+          if (_editing) IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete bean', onPressed: _confirmDelete),
+          TextButton(onPressed: _save, child: const Text('Save')),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          TextField(
-            controller: _brandController,
-            decoration: const InputDecoration(labelText: 'Brand (Required)'),
+          _field('Roaster', _brand, hint: 'e.g. Onyx Coffee Lab', required: true),
+          _field('Coffee name', _name, hint: 'e.g. Guji Hambela'),
+          Row(
+            children: [
+              Expanded(child: _field('Country', _country, hint: 'Ethiopia', required: true)),
+              const SizedBox(width: 10),
+              Expanded(child: _field('Region', _region, hint: 'Guji')),
+            ],
           ),
-          const SizedBox(height: 16),
-          
-          TextField(
-            controller: _nameController,
-            decoration: const InputDecoration(labelText: 'Bean Name (Optional)'), 
-          ),
-          const SizedBox(height: 16),
-
-          TextField(
-            controller: _countryController,
-            decoration: const InputDecoration(labelText: 'Country (Required)'),
-          ),
-          const SizedBox(height: 16),
-
-          TextField(
-            controller: _roastLevelController,
-            decoration: const InputDecoration(labelText: 'Roast Level (e.g., Light, Medium)'),
-          ),
-          const SizedBox(height: 8),
-
-          // Printed on the bag; the bean page uses it to show how fresh the coffee is.
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Roast date'),
-            subtitle: Text(DateFormat('d MMM yyyy').format(_roastDate)),
-            trailing: const Icon(Icons.calendar_today),
-            onTap: () async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: _roastDate.isAfter(now) ? now : _roastDate,
-                firstDate: DateTime(now.year - 2),
-                lastDate: now,
-              );
-              if (picked != null) setState(() => _roastDate = picked);
-            },
-          ),
-          const SizedBox(height: 8),
-
-          SwitchListTile(
-            title: const Text('Blend'),
-            value: _isBlend,
-            onChanged: (bool newValue) {
-              setState(() {
-                _isBlend = newValue;
-              });
-            },
-          ),
-          if(_isBlend) ...[
-            const SizedBox(height: 16),
-            TextField(
-              controller: _blendDetailsController,
-              decoration: const InputDecoration(
-                labelText: 'Blend Proportions (e.g. 50% Brazil, 50% Columbia)',
-              ),
+          _field('Altitude', _altitude, hint: 'e.g. 2000 m'),
+          _label(c, 'Process'),
+          _choices(c, processes, _process, (v) => setState(() => _process = v)),
+          _label(c, 'Roast'),
+          _choices(c, roasts, _roast, (v) => setState(() => _roast = v)),
+          const SizedBox(height: 14),
+          _tile(
+            c,
+            child: ListTile(
+              title: const Text('Roast date'),
+              subtitle: Text(DateFormat('d MMM yyyy').format(_roastDate)),
+              trailing: Icon(Icons.calendar_today, color: c.accent),
+              onTap: _pickRoastDate,
             ),
-          ],          
-          const SizedBox(height: 32),
-
-          ElevatedButton(
-            onPressed: () async {
-              final brandText = _brandController.text.trim();
-              final nameText = _nameController.text.trim();
-              final countryText = _countryController.text.trim();
-              final roastLevelText = _roastLevelController.text.trim();
-
-              if (brandText.isEmpty || countryText.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please enter a Brand and Country')),
-                );
-                return;
-              }
-
-              final newBean = Bean(
-                id: widget.existingBean?.id,
-                brand: brandText,
-                // If they left the name blank, we save it as a blank string or null
-                name: nameText.isEmpty ? null : nameText, 
-                country: countryText,
-                roastLevel: roastLevelText.isEmpty ? 'Unknown' : roastLevelText,
-                // region/altitude/process have no input field yet; keep them when editing
-                region: widget.existingBean?.region,
-                altitude: widget.existingBean?.altitude,
-                process: widget.existingBean?.process,
-                roastDate: _roastDate.toIso8601String(),
-                isBlend: _isBlend ? 1 : 0,
-                notes: _isBlend ? _blendDetailsController.text : null, // Converts the true/false switch into SQLite's 1 or 0
-                isFinished: widget.existingBean?.isFinished ?? 0,
-              );
-
-              if (widget.existingBean == null) {
-              await DatabaseHelper.instance.insertBean(newBean);
-              } else {
-                await DatabaseHelper.instance.updateBean(newBean);
-              }
-
-              if (context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            child: Text(widget.existingBean == null ? 'Save Bean' : 'Update Bean'),
           ),
+          const SizedBox(height: 10),
+          _tile(
+            c,
+            child: SwitchListTile(
+              title: const Text('This is a blend'),
+              value: _isBlend,
+              onChanged: (v) => setState(() => _isBlend = v),
+            ),
+          ),
+          if (_isBlend) ...[
+            const SizedBox(height: 10),
+            _field('Blend proportions', _blend, hint: 'e.g. 50% Brazil, 50% Colombia'),
+          ],
+          const SizedBox(height: 20),
+          ElevatedButton(onPressed: _save, child: Text(_editing ? 'Save changes' : 'Put it on the shelf')),
         ],
       ),
-      );
+    );
   }
+
+  Widget _label(PantryColors c, String text) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 6),
+        child: Text(text.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+      );
+
+  Widget _field(String label, TextEditingController controller, {String? hint, bool required = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(labelText: required ? '$label *' : label, hintText: hint),
+      ),
+    );
+  }
+
+  // Single choice; tapping the selected chip clears it (both fields are optional).
+  Widget _choices(PantryColors c, List<String> options, String? selected, ValueChanged<String?> onChanged) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final o in options)
+          ChoiceChip(
+            label: Text(o),
+            selected: o == selected,
+            showCheckmark: false,
+            onSelected: (on) => onChanged(on ? o : null),
+            selectedColor: c.accent,
+            backgroundColor: c.card,
+            side: BorderSide(color: o == selected ? c.accent : c.line),
+            labelStyle: TextStyle(color: o == selected ? c.onAccent : c.ink, fontWeight: FontWeight.w700),
+          ),
+      ],
+    );
+  }
+
+  Widget _tile(PantryColors c, {required Widget child}) => Material(
+        color: c.card,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
 }
