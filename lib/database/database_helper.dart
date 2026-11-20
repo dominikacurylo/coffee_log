@@ -26,7 +26,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 4,
+    version: 5,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -66,6 +66,12 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
   // v3 -> v4: milk drinks are kept apart from black coffee.
   if (oldVersion < 4) {
     await db.execute('ALTER TABLE Brew ADD COLUMN withMilk INTEGER NOT NULL DEFAULT 0');
+  }
+  // v4 -> v5: overall score goes from 1-10 to 0-100, and ratings get a "next time" note.
+  // Runs once per database, so old scores are multiplied exactly once.
+  if (oldVersion < 5) {
+    await db.execute('UPDATE TasteRating SET overallScore = overallScore * 10 WHERE overallScore IS NOT NULL');
+    await db.execute('ALTER TABLE TasteRating ADD COLUMN nextTime TEXT');
   }
 }
 Future<void> _createTables(Database db, int version) async {
@@ -130,6 +136,7 @@ favourite INTEGER,
 milk INTEGER,
 flavorTaste TEXT,
 notes TEXT,
+nextTime TEXT,
 FOREIGN KEY (brewId) REFERENCES Brew(id)
 )
 ''');

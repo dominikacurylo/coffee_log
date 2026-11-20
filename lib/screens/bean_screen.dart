@@ -102,7 +102,7 @@ class _BeanScreenState extends State<BeanScreen> {
                     ],
                     const SizedBox(height: 14),
                     Row(children: [
-                      _stat(c, stats.avgScore?.toStringAsFixed(1) ?? '–', 'avg rating'),
+                      _stat(c, stats.avgScore?.toStringAsFixed(0) ?? '–', 'avg rating'),
                       const SizedBox(width: 24),
                       _stat(c, '${stats.brewCount}', stats.brewCount == 1 ? 'brew' : 'brews'),
                       const SizedBox(width: 24),

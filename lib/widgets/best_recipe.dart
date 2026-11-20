@@ -27,7 +27,7 @@ class BestRecipe extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('BEST RECIPE · ${stats.bestScore}/10',
+        Text('BEST RECIPE · ${stats.bestScore}/100',
             style: TextStyle(color: c.accent, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
         const SizedBox(height: 2),
         Text('${brewTitle(best)} · ${brewSpec(best)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),

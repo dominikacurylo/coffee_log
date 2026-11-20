@@ -39,6 +39,18 @@ int? daysSinceRoast(String roastDate, DateTime today) {
 // Rough freshness of roasted beans for brewing.
 String roastStage(int days) => days < 7 ? 'Resting' : (days <= 21 ? 'Peak' : (days <= 35 ? 'Good' : 'Past peak'));
 
+// The "next time" note from the latest rated brew of this bean, if that rating left one.
+// An older note is ignored once a newer rating says nothing: the newer brew was fine as it was.
+String? lastNextTime(int? beanId, List<Brew> brews, List<TasteRating> ratings) {
+  if (beanId == null) return null;
+  final noteOf = {for (final r in ratings) if (r.brewId != null) r.brewId!: r.nextTime};
+  final rated = brews.where((b) => b.beanId == beanId && noteOf.containsKey(b.id)).toList()
+    ..sort((a, b) => (b.date ?? DateTime(2000)).compareTo(a.date ?? DateTime(2000)));
+  if (rated.isEmpty) return null;
+  final note = noteOf[rated.first.id];
+  return (note == null || note.trim().isEmpty) ? null : note;
+}
+
 class BeanStats {
   const BeanStats({required this.brewCount, this.avgScore, this.best, this.bestScore});
   final int brewCount;

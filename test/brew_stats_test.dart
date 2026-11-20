@@ -47,6 +47,17 @@ void main() {
     expect(formatBrewTime(8), '0:08');
   });
 
+  test('next-time tip comes from the latest rated brew of the bean only', () {
+    final notes = [
+      TasteRating(brewId: 1, overallScore: 60, nextTime: 'Grind finer'),
+      TasteRating(brewId: 2, overallScore: 80, nextTime: 'Brew longer'),
+    ];
+    expect(lastNextTime(7, brews, notes), 'Brew longer'); // brew 2 is newer than brew 1
+    final newerSaysNothing = [...notes, TasteRating(brewId: 3, overallScore: 85)];
+    expect(lastNextTime(7, brews, newerSaysNothing), isNull);
+    expect(lastNextTime(null, brews, notes), isNull);
+  });
+
   test('milk drinks get their own title', () {
     expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7', withMilk: 1)), 'Espresso + milk');
     expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7')), 'Espresso');
