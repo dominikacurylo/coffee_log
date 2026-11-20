@@ -221,6 +221,42 @@ Future<List<Equipment>> getEquipment() async {
   });
 }
 
+Future<int> updateEquipment(Equipment equipment) async {
+  Database db = await instance.database;
+  return await db.update(
+    'Equipment',
+    equipment.toMap(),
+    where: 'id = ?',
+    whereArgs: [equipment.id],
+  );
+}
+
+// Also removes the links to brews; the brews themselves are kept.
+Future<int> deleteEquipment(int id) async {
+  Database db = await instance.database;
+  return await db.transaction((txn) async {
+    await txn.delete('Brew_Equipment', where: 'equipmentId = ?', whereArgs: [id]);
+    return await txn.delete('Equipment', where: 'id = ?', whereArgs: [id]);
+  });
+}
+
+Future<List<int>> getEquipmentIdsForBrew(int brewId) async {
+  Database db = await instance.database;
+  final rows = await db.query('Brew_Equipment', where: 'brewId = ?', whereArgs: [brewId]);
+  return rows.map((r) => r['equipmentId'] as int).toList();
+}
+
+// Replaces the brew's equipment list with the given ids.
+Future<void> setBrewEquipment(int brewId, Iterable<int> equipmentIds) async {
+  Database db = await instance.database;
+  await db.transaction((txn) async {
+    await txn.delete('Brew_Equipment', where: 'brewId = ?', whereArgs: [brewId]);
+    for (final id in equipmentIds) {
+      await txn.insert('Brew_Equipment', {'brewId': brewId, 'equipmentId': id});
+    }
+  });
+}
+
 Future<int> insertTasteRating(TasteRating rating) async {
   Database db = await instance.database;
   return await db.insert(
