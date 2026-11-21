@@ -292,6 +292,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 child: CustomPaint(painter: _GrindChart(points, c), size: Size.infinite),
               ),
       ),
+      if (points.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Ring = your latest brew, not the best one.', style: TextStyle(color: c.muted, fontSize: 12)),
+        ),
       const SizedBox(height: 10),
       if (change != null) _changeCard(c, change) else Text('Rate two brews of this bean to see what a change did.', style: TextStyle(color: c.muted, fontSize: 13)),
     ];
