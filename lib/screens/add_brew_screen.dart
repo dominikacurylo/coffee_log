@@ -1,70 +1,211 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import '../brew_stats.dart';
 import '../models/brew.dart';
 import '../models/bean.dart';
 import '../models/equipment.dart';
+import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
+import '../theme.dart';
+
+const _methods = ['Filter', 'Espresso', 'Cold Brew'];
+const _methodPhoto = {
+  'Filter': 'assets/images/method_filter.jpg',
+  'Espresso': 'assets/images/method_espresso.jpg',
+  'Cold Brew': 'assets/images/method_cold.jpg',
+};
+// Usual starting ratio (output per gram of coffee). Only used when the user taps "Use 1:x".
+const _usualRatio = {'Filter': 16.0, 'Espresso': 2.0, 'Cold Brew': 8.0};
 
 class AddBrewScreen extends StatefulWidget {
   final Brew? existingBrew;
   final bool isRepeat;
-  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false});
-  
+  final int? beanId; // pre-selects a bean for a new brew
+  final String? tip; // shown at the top instead of the usual tip, e.g. what a suggestion changed
+  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false, this.beanId, this.tip});
+
   @override
   State<AddBrewScreen> createState() => _AddBrewScreenState();
 }
 
 class _AddBrewScreenState extends State<AddBrewScreen> {
-  final TextEditingController _grindController = TextEditingController();
-  final TextEditingController _coffeeGramsController = TextEditingController();
-  final TextEditingController _waterGramsController = TextEditingController();
-  final TextEditingController _tempController = TextEditingController();
-  final TextEditingController _timeController = TextEditingController();
-  final TextEditingController _yieldController = TextEditingController();
+  final _grind = TextEditingController();
+  final _coffee = TextEditingController();
+  final _water = TextEditingController(); // water for filter / cold brew
+  final _yield = TextEditingController(); // drink weight for espresso
+  final _temp = TextEditingController();
+  final _time = TextEditingController(); // m:ss, or hours for cold brew
+  final _notes = TextEditingController();
 
-  DateTime _selectedDate = DateTime.now();
-  bool _isLoading = true;
+  DateTime _date = DateTime.now();
+  bool _loading = true;
+  String _method = 'Filter';
+  bool _withMilk = false;
+  int? _beanId;
+  List<Bean> _beans = [];
+  List<Brew> _allBrews = []; // for the "next time" tip
+  List<TasteRating> _ratings = [];
+  List<Equipment> _equipment = [];
+  final Set<int> _equipmentIds = {};
+  Timer? _timer;
+  int _elapsed = 0;
+  bool _saving = false; // a second tap on Save must not log the brew twice
 
-  String _selectedMethod = 'Filter' ;
-  int? _selectedBeanId;
-  List<Bean> _availableBeans = [];
-  List<Equipment> _availableEquipment = [];
-  final Set<int> _selectedEquipmentIds = {};
+  bool get _isNew => widget.existingBrew == null || widget.isRepeat;
+  bool get _cold => _method == 'Cold Brew';
+  TextEditingController get _out => _method == 'Espresso' ? _yield : _water;
 
   @override
   void initState() {
     super.initState();
-    _loadBeans();
-    if(widget.existingBrew != null) {
-      final brew = widget.existingBrew!;
-      _selectedMethod = brew.method;
-      _selectedBeanId = brew.beanId;
-      _grindController.text = brew.grindSetting;
-      _coffeeGramsController.text = brew.coffeeGrams?.toString() ?? '';
-      _waterGramsController.text = brew.waterGrams?.toString() ?? '';
-      _tempController.text = brew.waterTemp?.toString() ?? '';
-  if (brew.method == 'Cold Brew' && brew.brewTimeSeconds != null) {
-    _timeController.text = (brew.brewTimeSeconds! / 3600).round().toString();
-  } else {
-    _timeController.text = brew.brewTimeSeconds?.toString() ?? '';
-  }
-      _selectedDate = widget.isRepeat ? DateTime.now() : (brew.date ?? DateTime.now());
-      _yieldController.text = brew.yieldGrams?.toString() ?? '';
+    _beanId = widget.beanId;
+    final b = widget.existingBrew;
+    if (b != null) {
+      _method = b.method;
+      _beanId = widget.beanId ?? b.beanId; // a recipe from an earlier bag is logged to the bag given
+      _withMilk = b.withMilk == 1;
+      _grind.text = b.grindSetting;
+      _coffee.text = _fmt(b.coffeeGrams);
+      _water.text = _fmt(b.waterGrams);
+      _yield.text = _fmt(b.yieldGrams);
+      _temp.text = _fmt(b.waterTemp);
+      if (b.brewTimeSeconds != null) {
+        _time.text = b.method == 'Cold Brew' ? _fmt(b.brewTimeSeconds! / 3600) : formatBrewTime(b.brewTimeSeconds!);
+      }
+      _date = widget.isRepeat ? DateTime.now() : (b.date ?? DateTime.now());
+      _notes.text = b.notes ?? ''; // a repeat keeps them too: they usually hold the pour schedule
     }
+    for (final c in [_coffee, _water, _yield]) {
+      c.addListener(() => setState(() {})); // keeps the ratio line live
+    }
+    _load();
   }
 
   @override
   void dispose() {
-    _grindController.dispose();
-    _coffeeGramsController.dispose();
-    _waterGramsController.dispose();
-    _tempController.dispose();
-    _timeController.dispose();
-    _yieldController.dispose();
+    _timer?.cancel();
+    for (final c in [_grind, _coffee, _water, _yield, _temp, _time, _notes]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  // Accepts "18,5" as well as "18.5" (many phone keyboards type a comma)
-  double? _parseNumber(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
+  Future<void> _load() async {
+    final beans = await DatabaseHelper.instance.getBeans();
+    final brews = await DatabaseHelper.instance.getBrews();
+    final ratings = await DatabaseHelper.instance.getTasteRatings();
+    final equipment = await DatabaseHelper.instance.getEquipment();
+    final brewId = widget.existingBrew?.id;
+    final linked = brewId == null ? <int>[] : await DatabaseHelper.instance.getEquipmentIdsForBrew(brewId);
+    if (!mounted) return;
+    setState(() {
+      _beans = beans;
+      _allBrews = brews;
+      _ratings = ratings;
+      _equipment = equipment;
+      _equipmentIds.addAll(linked);
+      // Repeating a brew of a bag that was bought again goes to the newest bag, not the finished one.
+      if (widget.isRepeat && widget.beanId == null) _beanId = currentBagId(_beanId, beans);
+      if (_beanId != null && !beans.any((b) => b.id == _beanId)) _beanId = null; // bean was deleted
+      _loading = false;
+    });
+  }
+
+  // "18" instead of "18.0"; empty for null.
+  static String _fmt(double? v) {
+    if (v == null) return '';
+    final r = (v * 10).round() / 10;
+    return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
+  }
+
+  // Accepts "18,5" as well as "18.5" (many phone keyboards type a comma). "NaN", "1e400" and
+  // negative numbers count as empty: they would crash rounding or make no sense as an amount.
+  double? _num(TextEditingController c) {
+    final v = double.tryParse(c.text.trim().replaceAll(',', '.'));
+    return v != null && v.isFinite && v >= 0 && v < 100000 ? v : null;
+  }
+
+  void _step(TextEditingController c, double by) {
+    final v = ((_num(c) ?? 0) + by).clamp(0, 9999).toDouble();
+    c.text = _fmt(v);
+  }
+
+  void _toggleTimer() {
+    if (_timer != null) {
+      setState(() {
+        _timer!.cancel();
+        _timer = null;
+      });
+      return;
+    }
+    // Counts from zero and writes into the time field; the field stays editable by hand.
+    setState(() {
+      _elapsed = 0;
+      _time.text = formatBrewTime(0);
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        setState(() {
+          _elapsed++;
+          _time.text = formatBrewTime(_elapsed);
+        });
+      });
+    });
+  }
+
+  Future<void> _pickBean() async {
+    final c = context.pantry;
+    final shelf = _beans.where((b) => b.isFinished == 0).toList();
+    final finished = _beans.where((b) => b.isFinished == 1).toList();
+    // -1 means "no bean"; null means the sheet was dismissed.
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: c.bg,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final b in [...shelf, ...finished])
+              ListTile(
+                leading: const CircleAvatar(backgroundImage: AssetImage('assets/images/bean_placeholder.jpg')),
+                title: Text(b.name ?? b.brand),
+                subtitle: Text(b.isFinished == 1 ? '${b.country} · finished bag' : b.country),
+                trailing: b.id == _beanId ? Icon(Icons.check, color: c.accent) : null,
+                onTap: () => Navigator.pop(ctx, b.id),
+              ),
+            ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.block)),
+              title: const Text('No bean'),
+              trailing: _beanId == null ? Icon(Icons.check, color: c.accent) : null,
+              onTap: () => Navigator.pop(ctx, -1),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) setState(() => _beanId = picked == -1 ? null : picked);
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _date.isAfter(now) ? now : _date,
+      firstDate: DateTime(2000),
+      lastDate: now,
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_date));
+    if (time == null || !mounted) return;
+    var picked = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    // A brew "later today" would count as the newest one and confuse the last-change card.
+    if (picked.isAfter(DateTime.now())) {
+      picked = DateTime.now();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That time is still to come, so it is set to now')));
+    }
+    setState(() => _date = picked);
+  }
 
   Future<void> _confirmDelete() async {
     final confirmed = await showDialog<bool>(
@@ -83,213 +224,346 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-Future<void> _loadBeans() async {
-  final beans = await DatabaseHelper.instance.getBeans();
-  final equipment = await DatabaseHelper.instance.getEquipment();
-  final brewId = widget.existingBrew?.id;
-  final linkedIds = brewId == null ? <int>[] : await DatabaseHelper.instance.getEquipmentIdsForBrew(brewId);
-  if (!mounted) return;
-  setState(() {
-    _availableBeans = beans;
-    _availableEquipment = equipment;
-    _selectedEquipmentIds.addAll(linkedIds);
-    // If the selected bean was deleted, reset to null
-    if (_selectedBeanId != null && !_availableBeans.any((b) => b.id == _selectedBeanId)) {
-      _selectedBeanId = null;
+  Future<void> _save() async {
+    void tell(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    final grind = _grind.text.trim().replaceAll(',', '.');
+    if (grind.isEmpty) return tell('Please enter a grind setting');
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(grind)) return tell('Grind setting should be a number, e.g. 14 or 7.4');
+
+    int? seconds;
+    if (_time.text.trim().isNotEmpty) {
+      if (_cold) {
+        final hours = _num(_time);
+        if (hours == null) return tell('Brew time should be a number of hours, e.g. 12');
+        seconds = (hours * 3600).round();
+      } else {
+        seconds = parseBrewTime(_time.text);
+        if (seconds == null) return tell('Brew time should look like 2:45');
+      }
     }
-    _isLoading = false;
-  });
-}
+    if (_saving) return;
+    _saving = true;
+    _timer?.cancel();
+
+    final brew = Brew(
+      id: _isNew ? null : widget.existingBrew!.id,
+      method: _method,
+      beanId: _beanId,
+      date: _date,
+      grindSetting: grind,
+      coffeeGrams: _num(_coffee),
+      // Only the output field that belongs to the method is saved.
+      waterGrams: _method == 'Espresso' ? null : _num(_water),
+      yieldGrams: _method == 'Espresso' ? _num(_yield) : null,
+      waterTemp: _method == 'Filter' ? _num(_temp) : null,
+      brewTimeSeconds: seconds,
+      withMilk: _withMilk ? 1 : 0,
+      waterType: widget.existingBrew?.waterType, // no input field yet; kept so editing does not erase it
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+    );
+    final int id;
+    if (_isNew) {
+      id = await DatabaseHelper.instance.insertBrew(brew);
+    } else {
+      await DatabaseHelper.instance.updateBrew(brew);
+      id = brew.id!;
+    }
+    await DatabaseHelper.instance.setBrewEquipment(id, _equipmentIds);
+    if (mounted) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pantry;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existingBrew == null || widget.isRepeat ? 'Add New Brew' : 'Edit Brew'),
+        title: Text(_isNew ? 'Log a brew' : 'Edit brew'),
         actions: [
-          // Only when editing an existing brew (not for new or repeated ones)
-          if (widget.existingBrew != null && !widget.isRepeat)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete brew',
-              onPressed: _confirmDelete,
-            ),
+          if (!_isNew) IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete brew', onPressed: _confirmDelete),
         ],
       ),
-      body: _isLoading 
-      ? const Center(child: CircularProgressIndicator()) : ListView(
-        padding: const EdgeInsets.all(16.0),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              children: [
+                _beanCard(c),
+                if (_isNew) ..._tip(c),
+                _label(c, 'Method'),
+                Row(children: [
+                  for (final m in _methods) ...[
+                    Expanded(child: _methodTile(c, m)),
+                    if (m != _methods.last) const SizedBox(width: 8),
+                  ],
+                ]),
+                const SizedBox(height: 10),
+                _card(
+                  c,
+                  SwitchListTile(
+                    title: const Text('With milk'),
+                    subtitle: const Text('Cappuccino, flat white, iced latte. Rated apart from black coffee.'),
+                    value: _withMilk,
+                    onChanged: (v) => setState(() => _withMilk = v),
+                  ),
+                ),
+                _label(c, 'Recipe'),
+                _amount('Coffee', _coffee, 0.5),
+                _amount(_method == 'Espresso' ? 'Drink weight' : 'Water', _out, _method == 'Espresso' ? 0.5 : 5),
+                _ratioLine(c),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _grind,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))], // numbers only
+                  decoration: const InputDecoration(labelText: 'Grind setting *', hintText: 'e.g. 14 or 7.4'),
+                ),
+                const SizedBox(height: 10),
+                if (_method == 'Filter') ...[
+                  _amount('Water temperature', _temp, 1, unit: '°C'),
+                ],
+                _timeField(c),
+                _label(c, 'More'),
+                _card(
+                  c,
+                  ListTile(
+                    title: const Text('Date and time'),
+                    subtitle: Text(DateFormat('EEE d MMM, HH:mm').format(_date)),
+                    trailing: Icon(Icons.calendar_today, color: c.accent),
+                    onTap: _pickDate,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Notes', hintText: 'Pour schedule, water, anything to remember'),
+                ),
+                if (_equipment.isNotEmpty) ...[
+                  _label(c, 'Equipment used'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Tap everything you used for this brew.', style: TextStyle(color: c.muted, fontSize: 12.5)),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      // Type first, so "Grinder · Coffedesk 009MD2" is recognisable without remembering model names.
+                      for (final e in [..._equipment]..sort((a, b) => a.type.compareTo(b.type)))
+                        FilterChip(
+                          avatar: Icon(_equipmentIcon(e.type), size: 18, color: c.accent),
+                          label: Text.rich(TextSpan(children: [
+                            TextSpan(text: '${e.type} · ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            TextSpan(text: '${e.brand} ${e.name}'),
+                          ])),
+                          selected: _equipmentIds.contains(e.id),
+                          onSelected: (on) => setState(() => on ? _equipmentIds.add(e.id!) : _equipmentIds.remove(e.id)),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 20),
+                ElevatedButton(onPressed: _save, child: Text(_isNew ? 'Save brew' : 'Save changes')),
+              ],
+            ),
+    );
+  }
+
+  Widget _beanCard(PantryColors c) {
+    final bean = _beans.where((b) => b.id == _beanId).firstOrNull;
+    final days = bean == null ? null : daysSinceRoast(bean.roastDate, DateTime.now());
+    return _card(
+      c,
+      ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: bean == null
+              ? Container(width: 48, height: 48, color: c.soft, child: Icon(Icons.local_mall_outlined, color: c.muted))
+              : Image.asset('assets/images/bean_placeholder.jpg', width: 48, height: 48, fit: BoxFit.cover, cacheWidth: 150),
+        ),
+        title: Text(bean == null ? 'No bean' : (bean.name ?? bean.brand), style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          bean == null
+              ? 'Pick one to file this brew under it'
+              : (days != null && days >= 0 ? 'Roasted $days ${days == 1 ? 'day' : 'days'} ago · ${roastStage(days)}' : bean.country),
+        ),
+        trailing: TextButton(onPressed: _pickBean, child: const Text('Change')),
+        onTap: _pickBean,
+      ),
+    );
+  }
+
+  IconData _equipmentIcon(String type) => switch (type) {
+        'Grinder' => Icons.grain,
+        'Brewer' => Icons.coffee_maker_outlined,
+        'Kettle' => Icons.water_drop_outlined,
+        'Scale' => Icons.scale_outlined,
+        _ => Icons.build_outlined,
+      };
+
+  // The note left when this bean was last rated, e.g. "Grind finer".
+  List<Widget> _tip(PantryColors c) {
+    if (widget.tip != null) return _tipBox(c, widget.tip!);
+    var note = lastNextTime(_beanId, _allBrews, _ratings);
+    final bean = _beans.where((b) => b.id == _beanId).firstOrNull;
+    if (note == null && bean != null && !_allBrews.any((x) => x.beanId == bean.id)) {
+      // A new bag of a coffee you bought before: start from what worked last time.
+      final best = earlierBagsStats(bean, _beans, _allBrews, _ratings);
+      if (best.best != null) {
+        final grind = best.best!.grindSetting.isEmpty ? '' : 'grind ${best.best!.grindSetting} · ';
+        note = '$grind${brewSpec(best.best!)} (${best.bestScore}/100)';
+        return _tipBox(c, 'Best from earlier bags: $note');
+      }
+    }
+    if (note == null) return const [];
+    return _tipBox(c, 'Last time you noted: $note');
+  }
+
+  List<Widget> _tipBox(PantryColors c, String text) {
+    return [
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          children: [
+            Icon(Icons.lightbulb_outline, color: c.accent, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: TextStyle(color: c.ink, fontWeight: FontWeight.w600))),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _methodTile(PantryColors c, String m) {
+    final on = m == _method;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: m,
+      child: GestureDetector(
+        onTap: () => setState(() {
+          _method = m;
+          if (_timer != null) _toggleTimer(); // a running timer doesn't belong to the new method
+        }),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 84,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? c.accent : Colors.transparent, width: 3),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(_methodPhoto[m]!, fit: BoxFit.cover, cacheWidth: 300),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0xB3000000)],
+                      stops: [0.35, 1],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 8,
+                  bottom: 6,
+                  child: Text(m, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // A number field with − / + buttons; typing is always allowed.
+  Widget _amount(String label, TextEditingController ctrl, double step, {String unit = 'g'}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
         children: [
-          DropdownButtonFormField<String>(
-            initialValue: _selectedMethod,
-            decoration: const InputDecoration(labelText: 'Brewing Method'),
-            items: ['Filter', 'Espresso', 'Cold Brew'].map((String method) {
-              return DropdownMenuItem(value: method, child: Text(method));
-            }).toList(),
-            onChanged: (String? newValue) {
-              setState(() {
-                _selectedMethod = newValue!; // Triggers the UI to redraw and hide/show fields
-              });
-            },
-          ),
-          const SizedBox(height: 16),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Brew Date & Time'),
-            // Substring(0,16) cleanly formats the date without needing extra packages
-            subtitle: Text(_selectedDate.toString().substring(0, 16)),
-            trailing: const Icon(Icons.calendar_today),
-            onTap: () async {
-              // Opens the calendar
-              final now = DateTime.now();
-              final DateTime? pickedDate = await showDatePicker(
-                context: context,
-                initialDate: _selectedDate.isAfter(now) ? now : _selectedDate,
-                firstDate: DateTime(2000),
-                lastDate: now,
-              );
-              if (pickedDate != null && context.mounted) {
-                // Opens the clock
-                final TimeOfDay? pickedTime = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay.fromDateTime(_selectedDate),
-                );
-                if (pickedTime != null && mounted) {
-                  setState(() {
-                    _selectedDate = DateTime(
-                      pickedDate.year, pickedDate.month, pickedDate.day,
-                      pickedTime.hour, pickedTime.minute,
-                    );
-                  });
-                }
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-
-          DropdownButtonFormField<int?>(
-            initialValue: _selectedBeanId,
-            decoration: const InputDecoration(labelText: 'Coffee Bean (Optional)'),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('None (Add later)')),
-              //Loop through database beans to build menu
-              ..._availableBeans.map((Bean bean) {
-                return DropdownMenuItem<int?>(value: bean.id, child: Text('${bean.brand} - ${bean.country}'),
-                );
-              }),
-            ],
-            onChanged: (int? newValue) {
-              setState(() {
-                _selectedBeanId = newValue;
-              });
-            },
-          ),
-          const SizedBox(height: 16),
-
-          if (_availableEquipment.isNotEmpty) ...[
-            const Text('Equipment (Optional)', style: TextStyle(color: Colors.black54)),
-            Wrap(
-              spacing: 8,
-              children: _availableEquipment.map((e) {
-                return FilterChip(
-                  label: Text('${e.brand} ${e.name}'),
-                  selected: _selectedEquipmentIds.contains(e.id),
-                  onSelected: (selected) => setState(() {
-                    selected ? _selectedEquipmentIds.add(e.id!) : _selectedEquipmentIds.remove(e.id);
-                  }),
-                );
-              }).toList(),
+          Expanded(
+            child: TextField(
+              controller: ctrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: label, suffixText: unit),
             ),
-            const SizedBox(height: 16),
-          ],
-
-          TextField(
-            controller: _grindController,
-            decoration: const InputDecoration(labelText: 'Grind Setting (Required)'),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _coffeeGramsController,
-            decoration: const InputDecoration(labelText: 'Grams of Coffee'),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-
-          const SizedBox(height: 16),
-          if(_selectedMethod == 'Filter' || _selectedMethod == 'Cold Brew') ...[
-            TextField(
-              controller: _waterGramsController,
-              decoration: const InputDecoration(labelText: 'Amount of water(g)'),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-          ],
-          if(_selectedMethod == 'Filter') ...[
-            TextField(
-              controller: _tempController,
-              decoration: const InputDecoration(labelText: 'Water temperature (°C)'),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-          ],
-          TextField(
-            controller: _timeController,
-            decoration:  InputDecoration(labelText: _selectedMethod == 'Cold Brew' ? 'Time of brewing [hours]' : 'Brew time [s]',),
-            keyboardType: TextInputType.number,
-          ),
-                    if (_selectedMethod == 'Espresso') ...[
-          TextField(
-          controller: _yieldController,
-          decoration: const InputDecoration(labelText: 'Amount brewed (g)'),
-          keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 16),
-          ],
-          const SizedBox(height: 32),
-          ElevatedButton(
-            onPressed: () async {
-              final grindText = _grindController.text.trim();
-
-              if (grindText.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please enter a Grind Setting')),
-                );
-                return;
-              }
-              int? parsedTime = int.tryParse(_timeController.text);
-              if (parsedTime != null && _selectedMethod == 'Cold Brew') {
-                parsedTime = parsedTime * 3600; // Converts hours to seconds
-              }
-              final newBrew = Brew(
-                id: widget.isRepeat ? null : widget.existingBrew?.id, //same ID after editing
-                method: _selectedMethod,
-                beanId: _selectedBeanId,
-                date: _selectedDate,
-                grindSetting: grindText,
-                coffeeGrams: _parseNumber(_coffeeGramsController.text),
-                waterGrams: _parseNumber(_waterGramsController.text),
-                waterTemp:  _parseNumber(_tempController.text),
-                brewTimeSeconds: parsedTime,
-                yieldGrams: _parseNumber(_yieldController.text),
-                // These have no input field yet; keep them so editing does not erase them
-                waterType: widget.existingBrew?.waterType,
-                notes: widget.existingBrew?.notes,
-              );
-              final int brewId;
-              if(widget.existingBrew == null || widget.isRepeat) {
-                brewId = await DatabaseHelper.instance.insertBrew(newBrew);
-              } else {
-                await DatabaseHelper.instance.updateBrew(newBrew);
-                brewId = newBrew.id!;
-              }
-              await DatabaseHelper.instance.setBrewEquipment(brewId, _selectedEquipmentIds);
-              if(context.mounted) {
-                Navigator.pop(context);
-              }
-            },
-            child: Text((widget.existingBrew == null || widget.isRepeat) ? 'Save Brew' : 'Update Brew'),
-          ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(tooltip: 'Less $label', icon: const Icon(Icons.remove), onPressed: () => _step(ctrl, -step)),
+          IconButton.filled(tooltip: 'More $label', icon: const Icon(Icons.add), onPressed: () => _step(ctrl, step)),
         ],
       ),
     );
   }
+
+  // Shows the ratio of what was entered; offers the usual ratio but never changes numbers by itself.
+  Widget _ratioLine(PantryColors c) {
+    final coffee = _num(_coffee), out = _num(_out), usual = _usualRatio[_method]!;
+    final ratio = (coffee != null && coffee > 0 && out != null) ? out / coffee : null;
+    return Row(
+      children: [
+        Text('Ratio ', style: TextStyle(color: c.muted)),
+        Text(ratio == null ? '–' : '1 : ${_fmt(ratio)}', style: TextStyle(color: c.accent, fontWeight: FontWeight.w700, fontSize: 16)),
+        const Spacer(),
+        if (coffee != null && coffee > 0)
+          TextButton(
+            onPressed: () => _out.text = _fmt(coffee * usual),
+            child: Text('Use 1:${_fmt(usual)} → ${_fmt(coffee * usual)} g'),
+          ),
+      ],
+    );
+  }
+
+  Widget _timeField(PantryColors c) {
+    if (_cold) {
+      return _amount('Brew time', _time, 1, unit: 'hours');
+    }
+    final running = _timer != null;
+    return Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _time,
+            readOnly: running, // typing is allowed again as soon as the timer stops
+            keyboardType: TextInputType.datetime,
+            decoration: const InputDecoration(labelText: 'Brew time', hintText: 'm:ss, e.g. 2:45'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: running ? c.accent : c.soft,
+            foregroundColor: running ? c.onAccent : c.ink,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          ),
+          onPressed: _toggleTimer,
+          icon: Icon(running ? Icons.stop : Icons.timer_outlined),
+          label: Text(running ? 'Stop' : 'Timer'),
+        ),
+      ],
+    );
+  }
+
+  Widget _label(PantryColors c, String text) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Text(text.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+      );
+
+  Widget _card(PantryColors c, Widget child) => Material(
+        color: c.card,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
 }
