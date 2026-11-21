@@ -7,7 +7,7 @@ import 'add_brew_screen.dart';
 import 'brews_screen.dart';
 import 'equipment_screen.dart';
 import 'pantry_screen.dart';
-import 'stats_screen.dart';
+import 'insights_screen.dart';
 import 'tools_screen.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -59,7 +59,7 @@ class _MainNavigationState extends State<MainNavigation> with SingleTickerProvid
     final screens = [
       PantryScreen(key: ValueKey('pantry$_reload'), onOpen: _open),
       BrewsScreen(key: ValueKey('brews$_reload'), onOpen: _open),
-      const StatsScreen(),
+      InsightsScreen(key: ValueKey('insights$_reload'), onOpen: _open),
       const ToolsScreen(),
     ];
 
@@ -67,7 +67,7 @@ class _MainNavigationState extends State<MainNavigation> with SingleTickerProvid
     final actions = <(String, IconData, VoidCallback, Offset)>[
       ('Log brew', Icons.local_cafe_outlined, () => _open(const AddBrewScreen()), const Offset(-105, 34)),
       ('Add bean', Icons.local_mall_outlined, () => _open(const AddBeanScreen()), const Offset(-65, 89)),
-      ('Repeat', Icons.replay, _repeatLast, const Offset(0, 110)),
+      ('Repeat last', Icons.replay, _repeatLast, const Offset(0, 110)),
       ('Timer', Icons.timer_outlined, () => setState(() { _tab = 3; _menu.reverse(); }), const Offset(65, 89)),
       ('Equipment', Icons.coffee_maker_outlined, () => _open(const EquipmentScreen()), const Offset(105, 34)),
     ];

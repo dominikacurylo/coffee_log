@@ -39,6 +39,30 @@ int? daysSinceRoast(String roastDate, DateTime today) {
 // Rough freshness of roasted beans for brewing.
 String roastStage(int days) => days < 7 ? 'Resting' : (days <= 21 ? 'Peak' : (days <= 35 ? 'Good' : 'Past peak'));
 
+// Flavours the user typed in themselves, most used first. Taken from saved ratings, so a flavour
+// that is no longer used anywhere drops off the list by itself. Built-in names are left out.
+List<String> customFlavours(List<TasteRating> ratings, List<String> builtIn) =>
+    customChoices(ratings.map((r) => r.flavorTaste), builtIn);
+
+// Same idea for any saved values (e.g. bean processes): values outside the built-in list, most used
+// first, case-insensitive. Built-ins are never part of the result, so they can't disappear.
+List<String> customChoices(Iterable<String?> saved, List<String> builtIn) {
+  final known = {for (final f in builtIn) f.toLowerCase()};
+  final count = <String, int>{};
+  final spelling = <String, String>{}; // first spelling seen, per lower-case name
+  for (final value in saved) {
+    for (final raw in (value ?? '').split(',')) {
+      final f = raw.trim();
+      final key = f.toLowerCase();
+      if (f.isEmpty || known.contains(key)) continue;
+      spelling.putIfAbsent(key, () => f);
+      count[key] = (count[key] ?? 0) + 1;
+    }
+  }
+  final keys = count.keys.toList()..sort((a, b) => count[b] != count[a] ? count[b]!.compareTo(count[a]!) : a.compareTo(b));
+  return [for (final k in keys) spelling[k]!];
+}
+
 // The "next time" note from the latest rated brew of this bean, if that rating left one.
 // An older note is ignored once a newer rating says nothing: the newer brew was fine as it was.
 String? lastNextTime(int? beanId, List<Brew> brews, List<TasteRating> ratings) {

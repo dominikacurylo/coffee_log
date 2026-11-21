@@ -5,6 +5,7 @@ import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
 import '../theme.dart';
+import '../widgets/add_text_dialog.dart';
 
 const _flavours = ['Berry', 'Citrus', 'Stone fruit', 'Floral', 'Honey', 'Caramel', 'Chocolate', 'Nutty', 'Spice'];
 const _grindNext = ['Grind finer', 'Grind coarser'];
@@ -30,6 +31,9 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
   bool _favourite = false;
   final _notes = TextEditingController();
   String _beanName = '';
+  List<String> _custom = []; // flavours the user added over time, most used first
+  bool _showAllFlavours = false;
+  static const _customShown = 6; // keeps the list short after long use; the rest sit behind "+N more"
 
   @override
   void initState() {
@@ -54,8 +58,25 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
 
   Future<void> _loadBean() async {
     final beans = await DatabaseHelper.instance.getBeans();
+    final ratings = await DatabaseHelper.instance.getTasteRatings();
     final bean = beans.where((b) => b.id == widget.brew.beanId).firstOrNull;
-    if (mounted && bean != null) setState(() => _beanName = bean.name ?? bean.brand);
+    if (!mounted) return;
+    setState(() {
+      if (bean != null) _beanName = bean.name ?? bean.brand;
+      _custom = customFlavours(ratings, _flavours);
+    });
+  }
+
+  Future<void> _addFlavour() async {
+    final name = await showAddTextDialog(context, title: 'Add a flavour', hint: 'e.g. Black tea, Lychee');
+    if (name == null || !mounted) return;
+    // Reuse an existing flavour that only differs in capitals ("berry" -> "Berry").
+    final existing = [..._flavours, ..._custom, ..._flavourSet].where((f) => f.toLowerCase() == name.toLowerCase()).firstOrNull;
+    setState(() {
+      final chosen = existing ?? name;
+      if (existing == null) _custom.insert(0, chosen);
+      _flavourSet.add(chosen);
+    });
   }
 
   @override
@@ -106,8 +127,14 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
       brewSpec(b),
       if (b.date != null) DateFormat('EEE d MMM').format(b.date!),
     ].join(' · ');
-    // Keep flavours saved under older names visible.
-    final flavours = [..._flavours, ..._flavourSet.where((f) => !_flavours.contains(f))];
+    // Built-ins, then the user's own (most used first, capped), then anything selected that would be hidden.
+    final shownCustom = _showAllFlavours ? _custom : _custom.take(_customShown).toList();
+    final hiddenCount = _custom.length - shownCustom.length;
+    final flavours = [
+      ..._flavours,
+      ...shownCustom,
+      ..._flavourSet.where((f) => !_flavours.contains(f) && !shownCustom.contains(f)),
+    ];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Rate it')),
@@ -175,6 +202,15 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
                   selected: _flavourSet.contains(f),
                   onSelected: (on) => setState(() => on ? _flavourSet.add(f) : _flavourSet.remove(f)),
                 ),
+              if (hiddenCount > 0)
+                ActionChip(label: Text('+$hiddenCount more'), onPressed: () => setState(() => _showAllFlavours = true)),
+              if (_showAllFlavours && _custom.length > _customShown)
+                ActionChip(label: const Text('Show fewer'), onPressed: () => setState(() => _showAllFlavours = false)),
+              ActionChip(
+                avatar: Icon(Icons.add, size: 18, color: c.accent),
+                label: const Text('Add flavour'),
+                onPressed: _addFlavour,
+              ),
             ],
           ),
           _label(c, 'Next time with this bean'),

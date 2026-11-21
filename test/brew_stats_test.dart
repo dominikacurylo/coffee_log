@@ -58,6 +58,21 @@ void main() {
     expect(lastNextTime(null, brews, notes), isNull);
   });
 
+  test('custom flavours: most used first, built-ins and case duplicates left out', () {
+    final rs = [
+      TasteRating(overallScore: 50, flavorTaste: 'Berry, Black tea, Lychee'),
+      TasteRating(overallScore: 60, flavorTaste: 'black tea, berry'),
+      TasteRating(overallScore: 70, flavorTaste: 'Tobacco'),
+    ];
+    expect(customFlavours(rs, ['Berry', 'Citrus']), ['Black tea', 'Lychee', 'Tobacco']);
+    expect(customFlavours([], ['Berry']), isEmpty);
+  });
+
+  test('custom processes come from saved beans; built-ins never appear', () {
+    final saved = ['Washed', 'Carbonic maceration', null, 'carbonic maceration', 'Anaerobic natural'];
+    expect(customChoices(saved, ['Washed', 'Natural']), ['Carbonic maceration', 'Anaerobic natural']);
+  });
+
   test('milk drinks get their own title', () {
     expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7', withMilk: 1)), 'Espresso + milk');
     expect(brewTitle(Brew(method: 'Espresso', grindSetting: '7')), 'Espresso');
