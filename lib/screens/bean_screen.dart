@@ -77,10 +77,108 @@ class _BeanScreenState extends State<BeanScreen> {
   }
 
   Future<void> _buyAgain() async {
-    final id = await buyAgain(context, _bean!);
+    final id = await buyAgain(context, _bean!, _beans);
     if (id == null || !mounted) return;
     // Show the new bag in place of the finished one; the old one stays on the Finished shelf.
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => BeanScreen(beanId: id)));
+  }
+
+  // For a bag marked finished by mistake, any time later. It comes back as the same bag, brews and all.
+  Future<void> _putBack() async {
+    final b = _bean!;
+    final count = _brews.where((x) => x.beanId == b.id).length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Put this bag back on the shelf?'),
+        content: Text('Only if you marked it finished by mistake. It comes back with its '
+            '$count ${count == 1 ? 'brew' : 'brews'} and counts in Insights again.\n\n'
+            'Bought a new bag? Use "Bought it again" instead, so it starts fresh.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Put it back')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await DatabaseHelper.instance.updateBean(b.withFinished(false));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Back on the shelf')));
+    _load();
+  }
+
+  // For a coffee added again with "Add bean" instead of "Bought it again": link it to its earlier bag
+  // so the best recipe carries over. Bags that come after this one are left out, so no loop is made.
+  Future<void> _linkEarlier() async {
+    final b = _bean!;
+    final c = context.pantry;
+    final options = _beans.where((x) => x.id != b.id && !earlierBagIds(x, _beans).contains(b.id)).toList()
+      ..sort((x, y) {
+        final sameX = x.brand.toLowerCase() == b.brand.toLowerCase() ? 0 : 1;
+        final sameY = y.brand.toLowerCase() == b.brand.toLowerCase() ? 0 : 1;
+        return sameX != sameY ? sameX - sameY : y.roastDate.compareTo(x.roastDate);
+      });
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Which earlier bag was the same coffee?', style: Theme.of(ctx).textTheme.titleMedium),
+            ),
+            for (final x in options)
+              ListTile(
+                title: Text(x.name ?? x.brand),
+                subtitle: Text([
+                  if (x.name != null) x.brand,
+                  x.country,
+                  'roasted ${_date(x.roastDate)}',
+                  if (x.isFinished == 1) 'finished',
+                ].join(' · ')),
+                trailing: Icon(Icons.link, color: c.accent),
+                onTap: () => Navigator.pop(ctx, x.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    await DatabaseHelper.instance.updateBean(b.withPrevious(picked));
+    _load();
+  }
+
+  Future<void> _unlink() async {
+    await DatabaseHelper.instance.updateBean(_bean!.withPrevious(null));
+    _load();
+  }
+
+  // "Follows your bag roasted 15 Nov · Unlink", or a button to link one.
+  Widget _linkRow(PantryColors c, Bean b) {
+    final prev = _beans.where((x) => x.id == b.previousBeanId).firstOrNull;
+    if (prev == null) {
+      if (_beans.length < 2) return const SizedBox.shrink();
+      return Center(
+        child: TextButton.icon(
+          onPressed: _linkEarlier,
+          icon: const Icon(Icons.link, size: 18),
+          label: const Text('Same coffee as an earlier bag?'),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        Icon(Icons.link, color: c.muted, size: 18),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text('Follows your bag roasted ${_date(prev.roastDate)}',
+              style: TextStyle(color: c.muted, fontSize: 12.5)),
+        ),
+        TextButton(onPressed: _unlink, child: const Text('Unlink')),
+      ],
+    );
   }
 
   String _date(String? iso) {
@@ -176,15 +274,22 @@ class _BeanScreenState extends State<BeanScreen> {
                           child: Text(_showAll ? 'Show fewer' : 'Show all ${mine.length}'),
                         ),
                     ],
+                    const SizedBox(height: 12),
                     if (!finished) ...[
-                      const SizedBox(height: 12),
+                      _linkRow(c, b),
                       Center(
                         child: TextButton(
                           onPressed: _markFinished,
                           child: Text('Mark bag as finished', style: TextStyle(color: c.muted)),
                         ),
                       ),
-                    ],
+                    ] else
+                      Center(
+                        child: TextButton(
+                          onPressed: _putBack,
+                          child: Text('Finished by mistake? Put it back', style: TextStyle(color: c.muted)),
+                        ),
+                      ),
                   ],
                 ),
               ),

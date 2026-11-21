@@ -23,6 +23,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   List<TasteRating> _ratings = [];
   bool _loading = true;
   bool _milk = false; // black coffee or milk drinks; never mixed
+  bool _withFinished = false; // finished bags are left out unless switched on
   String _groupBy = 'Origin';
   int? _chartBean;
 
@@ -58,7 +59,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final c = context.pantry;
     final finishedIds = {for (final b in _beans) if (b.isFinished == 1) b.id};
-    final brews = _brews.where((b) => !finishedIds.contains(b.beanId)).toList();
+    final brews = _withFinished ? _brews : _brews.where((b) => !finishedIds.contains(b.beanId)).toList();
     final skippedBags = finishedIds.where((id) => _brews.any((b) => b.beanId == id)).length;
     final rated = ratedBrews(brews, _ratings, milk: _milk);
     final kindCount = brews.where((b) => (b.withMilk == 1) == _milk).length;
@@ -72,14 +73,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
           const SizedBox(height: 10),
           _kindSwitch(c),
           if (skippedBags > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                skippedBags == 1
-                    ? '1 finished bag is not counted. Its brews stay in its history.'
-                    : '$skippedBags finished bags are not counted. Their brews stay in their history.',
-                style: TextStyle(color: c.muted, fontSize: 12),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _withFinished
+                        ? 'Counting ${skippedBags == 1 ? '1 finished bag' : '$skippedBags finished bags'} too.'
+                        : '${skippedBags == 1 ? '1 finished bag is' : '$skippedBags finished bags are'} not counted.',
+                    style: TextStyle(color: c.muted, fontSize: 12),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _withFinished = !_withFinished;
+                    _chartBean = null;
+                  }),
+                  child: Text(_withFinished ? 'Leave them out' : 'Count them'),
+                ),
+              ],
             ),
           if (rated.isEmpty)
             Padding(

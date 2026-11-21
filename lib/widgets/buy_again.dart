@@ -1,10 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../brew_stats.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
 
 // "Bought it again": asks for the new bag's roast date and saves a fresh bag of the same coffee.
 // The finished bag keeps its brews; the new one starts empty. Returns the new bag's id, or null if cancelled.
-Future<int?> buyAgain(BuildContext context, Bean finished) async {
+// The new bag follows the newest bag of this coffee, so bags stay in one line (1 -> 2 -> 3).
+Future<int?> buyAgain(BuildContext context, Bean finished, List<Bean> beans) async {
+  final latestId = currentBagId(finished.id, beans);
+  final latest = beans.where((b) => b.id == latestId).firstOrNull ?? finished;
+  if (latest.isFinished == 0) {
+    // A newer bag is already on the shelf (e.g. the button was tapped twice).
+    final roasted = DateTime.tryParse(latest.roastDate);
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('You already have a newer bag'),
+        content: Text('A bag of this coffee${roasted == null ? '' : ' roasted ${DateFormat('d MMM').format(roasted)}'} '
+            'is on your shelf. Add another bag anyway?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add another')),
+        ],
+      ),
+    );
+    if (add != true || !context.mounted) return null;
+  }
   final now = DateTime.now();
   final roast = await showDatePicker(
     context: context,
@@ -14,5 +36,5 @@ Future<int?> buyAgain(BuildContext context, Bean finished) async {
     lastDate: now,
   );
   if (roast == null) return null;
-  return DatabaseHelper.instance.insertBean(finished.nextBag(roast));
+  return DatabaseHelper.instance.insertBean(latest.nextBag(roast));
 }

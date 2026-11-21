@@ -338,7 +338,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
                   onPressed: () async {
-                    final id = await buyAgain(context, b);
+                    final id = await buyAgain(context, b, _beans);
                     if (id != null) widget.onOpen(BeanScreen(beanId: id));
                   },
                   child: const Text('Bought it again'),
