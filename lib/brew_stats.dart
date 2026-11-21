@@ -1,3 +1,4 @@
+import 'models/bean.dart';
 import 'models/brew.dart';
 import 'models/taste_rating.dart';
 
@@ -83,9 +84,45 @@ class BeanStats {
   final int? bestScore;
 }
 
-BeanStats beanStats(int? beanId, List<Brew> brews, List<TasteRating> ratings) {
+BeanStats beanStats(int? beanId, List<Brew> brews, List<TasteRating> ratings) =>
+    _stats(brews.where((b) => b.beanId == beanId).toList(), ratings);
+
+// Ids of the earlier bags of the same coffee, newest first (the bag itself is not included).
+// Follows previousBeanId; stops at a deleted bag or a loop.
+List<int> earlierBagIds(Bean bag, List<Bean> beans) {
+  final byId = {for (final b in beans) b.id: b};
+  final ids = <int>[];
+  var prev = bag.previousBeanId;
+  while (prev != null && byId.containsKey(prev) && !ids.contains(prev) && prev != bag.id) {
+    ids.add(prev);
+    prev = byId[prev]!.previousBeanId;
+  }
+  return ids;
+}
+
+// Best recipe across the earlier bags of this coffee, carried over as a hint for a new bag.
+BeanStats earlierBagsStats(Bean bag, List<Bean> beans, List<Brew> brews, List<TasteRating> ratings) {
+  final ids = earlierBagIds(bag, beans).toSet();
+  return _stats(brews.where((b) => ids.contains(b.beanId)).toList(), ratings);
+}
+
+// The bag to brew with when repeating a brew of [beanId]: the newest bag bought after it,
+// or the same bag if it was never bought again.
+int? currentBagId(int? beanId, List<Bean> beans) {
+  if (beanId == null) return null;
+  final seen = <int>{beanId};
+  var id = beanId;
+  while (true) {
+    final next = beans.where((b) => b.previousBeanId == id && !seen.contains(b.id)).toList()
+      ..sort((a, b) => b.id!.compareTo(a.id!));
+    if (next.isEmpty) return id;
+    id = next.first.id!;
+    seen.add(id);
+  }
+}
+
+BeanStats _stats(List<Brew> mine, List<TasteRating> ratings) {
   final scoreOf = {for (final r in ratings) if (r.brewId != null) r.brewId!: r.overallScore};
-  final mine = brews.where((b) => b.beanId == beanId).toList();
   final rated = mine.where((b) => scoreOf.containsKey(b.id)).toList();
   if (rated.isEmpty) return BeanStats(brewCount: mine.length);
   rated.sort((a, b) {

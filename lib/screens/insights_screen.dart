@@ -57,8 +57,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final c = context.pantry;
-    final rated = ratedBrews(_brews, _ratings, milk: _milk);
-    final kindCount = _brews.where((b) => (b.withMilk == 1) == _milk).length;
+    final finishedIds = {for (final b in _beans) if (b.isFinished == 1) b.id};
+    final brews = _brews.where((b) => !finishedIds.contains(b.beanId)).toList();
+    final skippedBags = finishedIds.where((id) => _brews.any((b) => b.beanId == id)).length;
+    final rated = ratedBrews(brews, _ratings, milk: _milk);
+    final kindCount = brews.where((b) => (b.withMilk == 1) == _milk).length;
 
     return SafeArea(
       bottom: false,
@@ -68,6 +71,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
           Text('Insights', style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 10),
           _kindSwitch(c),
+          if (skippedBags > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                skippedBags == 1
+                    ? '1 finished bag is not counted. Its brews stay in its history.'
+                    : '$skippedBags finished bags are not counted. Their brews stay in their history.',
+                style: TextStyle(color: c.muted, fontSize: 12),
+              ),
+            ),
           if (rated.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),

@@ -1,11 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coffee_log/brew_stats.dart';
+import 'package:coffee_log/models/bean.dart';
 import 'package:coffee_log/models/brew.dart';
 import 'package:coffee_log/models/taste_rating.dart';
 
 Brew brew(int id, int? bean, DateTime date) =>
     Brew(id: id, method: 'Filter', beanId: bean, date: date, grindSetting: '14', coffeeGrams: 15, waterGrams: 250);
+
+Bean bag(int id, {int? previous, int finished = 0}) => Bean(
+    id: id, brand: 'Kafar', country: 'Kenya', roastLevel: 'Filter', roastDate: '2026-11-01',
+    isBlend: 0, isFinished: finished, previousBeanId: previous);
 
 void main() {
   final brews = [
@@ -96,5 +101,44 @@ void main() {
     final esp = Brew(method: 'Espresso', grindSetting: '7', coffeeGrams: 18, yieldGrams: 40.5);
     expect(brewSpec(esp), '18 g → 40.5 g');
     expect(brewSpec(Brew(method: 'Filter', grindSetting: '1')), 'No amounts');
+  });
+
+  group('bags of the same coffee', () {
+    // 7 finished -> 8 finished -> 9 on the shelf
+    final beans = [bag(7, finished: 1), bag(8, previous: 7, finished: 1), bag(9, previous: 8)];
+
+    test('a new bag starts with no brews but sees the best of earlier bags', () {
+      expect(beanStats(9, brews, ratings).brewCount, 0);
+      expect(earlierBagIds(beans[2], beans), [8, 7]);
+      final earlier = earlierBagsStats(beans[2], beans, brews, ratings);
+      expect(earlier.best!.id, 2); // 9/100 on bag 7 beats 3/100 on bag 8
+    });
+
+    test('repeating an old brew goes to the newest bag', () {
+      expect(currentBagId(7, beans), 9);
+      expect(currentBagId(9, beans), 9);
+      expect(currentBagId(null, beans), isNull);
+    });
+
+    test('a broken or looping chain stops instead of hanging', () {
+      expect(earlierBagIds(bag(9, previous: 3), beans), isEmpty); // bag 3 was deleted
+      final loop = [bag(1, previous: 2), bag(2, previous: 1)];
+      expect(earlierBagIds(loop[0], loop), [2]);
+      expect(currentBagId(1, loop), 2);
+    });
+
+    test('next bag copies the coffee, takes the new roast date and links back', () {
+      final next = bag(7, finished: 1).nextBag(DateTime(2026, 11, 20));
+      expect(next.id, isNull);
+      expect(next.isFinished, 0);
+      expect(next.previousBeanId, 7);
+      expect(next.roastDate, startsWith('2026-11-20'));
+      expect(next.brand, 'Kafar');
+    });
+
+    test('finishing stamps the date, undo clears it', () {
+      expect(bag(9).withFinished(true).finishedAt, isNotNull);
+      expect(bag(9).withFinished(false).finishedAt, isNull);
+    });
   });
 }

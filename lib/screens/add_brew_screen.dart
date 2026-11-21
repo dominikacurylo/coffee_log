@@ -60,7 +60,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     final b = widget.existingBrew;
     if (b != null) {
       _method = b.method;
-      _beanId = b.beanId;
+      _beanId = widget.beanId ?? b.beanId; // a recipe from an earlier bag is logged to the bag given
       _withMilk = b.withMilk == 1;
       _grind.text = b.grindSetting;
       _coffee.text = _fmt(b.coffeeGrams);
@@ -101,6 +101,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
       _ratings = ratings;
       _equipment = equipment;
       _equipmentIds.addAll(linked);
+      // Repeating a brew of a bag that was bought again goes to the newest bag, not the finished one.
+      if (widget.isRepeat && widget.beanId == null) _beanId = currentBagId(_beanId, beans);
       if (_beanId != null && !beans.any((b) => b.id == _beanId)) _beanId = null; // bean was deleted
       _loading = false;
     });
@@ -374,8 +376,22 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   // The note left when this bean was last rated, e.g. "Grind finer".
   List<Widget> _tip(PantryColors c) {
-    final note = lastNextTime(_beanId, _allBrews, _ratings);
+    var note = lastNextTime(_beanId, _allBrews, _ratings);
+    final bean = _beans.where((b) => b.id == _beanId).firstOrNull;
+    if (note == null && bean != null && !_allBrews.any((x) => x.beanId == bean.id)) {
+      // A new bag of a coffee you bought before: start from what worked last time.
+      final best = earlierBagsStats(bean, _beans, _allBrews, _ratings);
+      if (best.best != null) {
+        final grind = best.best!.grindSetting.isEmpty ? '' : 'grind ${best.best!.grindSetting} · ';
+        note = '$grind${brewSpec(best.best!)} (${best.bestScore}/100)';
+        return _tipBox(c, 'Best from earlier bags: $note');
+      }
+    }
     if (note == null) return const [];
+    return _tipBox(c, 'Last time you noted: $note');
+  }
+
+  List<Widget> _tipBox(PantryColors c, String text) {
     return [
       const SizedBox(height: 8),
       Container(
@@ -385,7 +401,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
           children: [
             Icon(Icons.lightbulb_outline, color: c.accent, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text('Last time you noted: $note', style: TextStyle(color: c.ink, fontWeight: FontWeight.w600))),
+            Expanded(child: Text(text, style: TextStyle(color: c.ink, fontWeight: FontWeight.w600))),
           ],
         ),
       ),

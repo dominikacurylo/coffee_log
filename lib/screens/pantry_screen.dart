@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../brew_stats.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
@@ -6,6 +7,7 @@ import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../theme.dart';
 import '../widgets/best_recipe.dart';
+import '../widgets/buy_again.dart';
 import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
 import 'bean_screen.dart';
@@ -156,7 +158,7 @@ class _PantryScreenState extends State<PantryScreen> {
               const SizedBox(height: 6),
               Text(
                 _finished
-                    ? 'When a bag runs out, open it and tap "Mark bag as finished". It moves here and keeps its history and best recipe.'
+                    ? 'When a bag runs out, open it and tap "Mark bag as finished". It moves here with its history, and stops counting in Insights.'
                     : 'Every bag is finished. Add the next coffee you are brewing with.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.muted, fontSize: 13.5),
@@ -272,6 +274,7 @@ class _PantryScreenState extends State<PantryScreen> {
   Widget _detail(PantryColors c, Bean b) {
     final s = beanStats(b.id, _brews, _ratings);
     final facts = [if (b.name != null) b.brand, b.country, if (b.process != null && b.process!.isNotEmpty) b.process!];
+    final finishedOn = DateTime.tryParse(b.finishedAt ?? '');
     final hasRoast = b.roastLevel.isNotEmpty && b.roastLevel != 'Unknown';
 
     return Column(
@@ -286,6 +289,10 @@ class _PantryScreenState extends State<PantryScreen> {
         ),
         const SizedBox(height: 2),
         Text(facts.join(' · '), style: TextStyle(color: c.muted, fontSize: 12.5)),
+        if (b.isFinished == 1) ...[
+          const SizedBox(height: 6),
+          _chip(c, finishedOn == null ? 'Finished bag' : 'Finished ${DateFormat('d MMM').format(finishedOn)}'),
+        ],
         const SizedBox(height: 10),
         Row(
           children: [
@@ -302,6 +309,10 @@ class _PantryScreenState extends State<PantryScreen> {
 
   Widget _recipeCard(PantryColors c, Bean b, BeanStats s) {
     final best = s.best;
+    final finished = b.isFinished == 1;
+    // A new bag with no rated brews yet shows the best recipe of its earlier bags instead.
+    final earlier = best == null && !finished ? earlierBagsStats(b, _beans, _brews, _ratings) : null;
+    final useEarlier = earlier?.best != null;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -309,20 +320,39 @@ class _PantryScreenState extends State<PantryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BestRecipe(stats: s),
+          if (useEarlier) ...[
+            BestRecipe(stats: s),
+            const SizedBox(height: 8),
+            BestRecipe(stats: earlier!, title: 'BEST FROM EARLIER BAGS'),
+          ] else
+            BestRecipe(stats: s, title: finished ? 'BEST FROM THIS BAG' : 'BEST RECIPE'),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               TextButton(
                 onPressed: () => widget.onOpen(BeanScreen(beanId: b.id!)),
-                child: const Text('Open bean'),
+                child: Text(finished ? 'See history' : 'Open bean'),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
-                onPressed: () => widget.onOpen(best != null ? AddBrewScreen(existingBrew: best, isRepeat: true) : AddBrewScreen(beanId: b.id)),
-                child: Text(best != null ? 'Brew again' : 'Log a brew'),
-              ),
+              if (finished)
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
+                  onPressed: () async {
+                    final id = await buyAgain(context, b);
+                    if (id != null) widget.onOpen(BeanScreen(beanId: id));
+                  },
+                  child: const Text('Bought it again'),
+                )
+              else
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
+                  onPressed: () => widget.onOpen(switch ((best, earlier?.best)) {
+                    (final Brew mine?, _) => AddBrewScreen(existingBrew: mine, isRepeat: true),
+                    (null, final Brew past?) => AddBrewScreen(existingBrew: past, isRepeat: true, beanId: b.id),
+                    _ => AddBrewScreen(beanId: b.id),
+                  }),
+                  child: Text(best != null ? 'Brew again' : (useEarlier ? 'Start from this' : 'Log a brew')),
+                ),
             ],
           ),
         ],

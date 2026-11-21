@@ -124,6 +124,8 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
       isBlend: _isBlend ? 1 : 0,
       notes: _isBlend ? opt(_blend) : null,
       isFinished: widget.existingBean?.isFinished ?? 0,
+      finishedAt: widget.existingBean?.finishedAt,
+      previousBeanId: widget.existingBean?.previousBeanId,
     );
     if (_editing) {
       await DatabaseHelper.instance.updateBean(bean);

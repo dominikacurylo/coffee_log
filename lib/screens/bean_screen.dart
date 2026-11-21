@@ -7,6 +7,7 @@ import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../theme.dart';
 import '../widgets/best_recipe.dart';
+import '../widgets/buy_again.dart';
 import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
 
@@ -22,6 +23,7 @@ class BeanScreen extends StatefulWidget {
 
 class _BeanScreenState extends State<BeanScreen> {
   Bean? _bean;
+  List<Bean> _beans = [];
   List<Brew> _brews = [];
   List<TasteRating> _ratings = [];
   bool _showAll = false;
@@ -44,6 +46,7 @@ class _BeanScreenState extends State<BeanScreen> {
     }
     setState(() {
       _bean = bean;
+      _beans = beans;
       _brews = brews;
       _ratings = ratings;
     });
@@ -54,14 +57,35 @@ class _BeanScreenState extends State<BeanScreen> {
     if (mounted) _load();
   }
 
-  Future<void> _toggleFinished() async {
+  // Undo is only offered right away, for a mis-tap. A finished bag never goes back on the shelf
+  // with its old brews; buying it again starts a new bag instead.
+  Future<void> _markFinished() async {
     final b = _bean!;
-    await DatabaseHelper.instance.updateBean(b.withFinished(b.isFinished == 0));
+    await DatabaseHelper.instance.updateBean(b.withFinished(true));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(b.isFinished == 0 ? 'Moved to Finished. History kept.' : 'Back on the shelf'),
+      content: const Text('Moved to Finished. History kept.'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          await DatabaseHelper.instance.updateBean(b);
+          if (mounted) _load();
+        },
+      ),
     ));
     _load();
+  }
+
+  Future<void> _buyAgain() async {
+    final id = await buyAgain(context, _bean!);
+    if (id == null || !mounted) return;
+    // Show the new bag in place of the finished one; the old one stays on the Finished shelf.
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => BeanScreen(beanId: id)));
+  }
+
+  String _date(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    return d == null ? '?' : DateFormat('d MMM yyyy').format(d);
   }
 
   @override
@@ -71,12 +95,15 @@ class _BeanScreenState extends State<BeanScreen> {
     final c = context.pantry;
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final finished = b.isFinished == 1;
     final stats = beanStats(b.id, _brews, _ratings);
+    final earlier = earlierBagsStats(b, _beans, _brews, _ratings);
     final days = daysSinceRoast(b.roastDate, DateTime.now());
 
     final mine = _brews.where((x) => x.beanId == b.id).toList()
       ..sort((x, y) => (y.date ?? DateTime(2000)).compareTo(x.date ?? DateTime(2000)));
-    final shown = _showAll ? mine : mine.take(5).toList();
+    // A finished bag is an archive, so its whole history is shown.
+    final shown = _showAll || finished ? mine : mine.take(5).toList();
 
     return Scaffold(
       body: Stack(
@@ -92,8 +119,10 @@ class _BeanScreenState extends State<BeanScreen> {
                   children: [
                     Text(b.name ?? b.brand, style: Theme.of(context).textTheme.headlineLarge),
                     if (b.name != null) Text(b.brand.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 12, letterSpacing: 0.8)),
-                    if (b.isFinished == 1) ...[const SizedBox(height: 8), _chip(c, 'Finished bag')],
-                    if (days != null && days >= 0) _freshness(c, b, days),
+                    if (finished)
+                      _finishedBanner(c, b)
+                    else if (days != null && days >= 0)
+                      _freshness(c, b, days),
                     const SizedBox(height: 12),
                     _facts(c, b),
                     if (b.isBlend == 1 && (b.notes ?? '').isNotEmpty) ...[
@@ -113,26 +142,49 @@ class _BeanScreenState extends State<BeanScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16)),
-                      child: BestRecipe(stats: stats),
+                      child: BestRecipe(stats: stats, title: finished ? 'BEST FROM THIS BAG' : 'BEST RECIPE'),
                     ),
+                    // A new bag has nothing of its own yet: show what worked with the earlier bags.
+                    if (!finished && stats.best == null && earlier.best != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                        decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(16)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            BestRecipe(stats: earlier, title: 'BEST FROM EARLIER BAGS'),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () => _open(AddBrewScreen(existingBrew: earlier.best, isRepeat: true, beanId: b.id)),
+                                child: const Text('Start from this'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (mine.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       Text('History', style: Theme.of(context).textTheme.titleLarge),
                       for (final x in shown) _historyRow(c, x),
-                      if (mine.length > 5)
+                      if (mine.length > 5 && !finished)
                         TextButton(
                           onPressed: () => setState(() => _showAll = !_showAll),
                           child: Text(_showAll ? 'Show fewer' : 'Show all ${mine.length}'),
                         ),
                     ],
-                    const SizedBox(height: 12),
-                    Center(
-                      child: TextButton(
-                        onPressed: _toggleFinished,
-                        child: Text(b.isFinished == 0 ? 'Mark bag as finished' : 'Put back on the shelf',
-                            style: TextStyle(color: c.muted)),
+                    if (!finished) ...[
+                      const SizedBox(height: 12),
+                      Center(
+                        child: TextButton(
+                          onPressed: _markFinished,
+                          child: Text('Mark bag as finished', style: TextStyle(color: c.muted)),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -148,10 +200,16 @@ class _BeanScreenState extends State<BeanScreen> {
             left: 16,
             right: 16,
             bottom: bottom + 16,
-            child: ElevatedButton(
-              onPressed: () => _open(AddBrewScreen(beanId: b.id)),
-              child: const Text('Brew with this bean'),
-            ),
+            child: finished
+                ? ElevatedButton.icon(
+                    onPressed: _buyAgain,
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Bought it again'),
+                  )
+                : ElevatedButton(
+                    onPressed: () => _open(AddBrewScreen(beanId: b.id)),
+                    child: const Text('Brew with this bean'),
+                  ),
           ),
         ],
       ),
@@ -177,6 +235,33 @@ class _BeanScreenState extends State<BeanScreen> {
                 colors: [const Color(0x55000000), const Color(0x00000000), const Color(0x00000000), c.bg],
                 stops: const [0, 0.3, 0.7, 1],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Replaces the freshness bar on a finished bag: when it was roasted and when it ran out.
+  Widget _finishedBanner(PantryColors c, Bean b) {
+    final dates = 'Roasted ${_date(b.roastDate)}${b.finishedAt == null ? '' : ' · finished ${_date(b.finishedAt)}'}';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(Icons.inventory_2_outlined, color: c.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Finished bag', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(dates, style: TextStyle(color: c.muted, fontSize: 12)),
+                Text('Kept as history. Not counted in Insights.', style: TextStyle(color: c.muted, fontSize: 12)),
+              ],
             ),
           ),
         ],

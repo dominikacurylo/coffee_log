@@ -26,7 +26,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 5,
+    version: 6,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -73,6 +73,12 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
     await db.execute('UPDATE TasteRating SET overallScore = overallScore * 10 WHERE overallScore IS NOT NULL');
     await db.execute('ALTER TABLE TasteRating ADD COLUMN nextTime TEXT');
   }
+  // v5 -> v6: each bag is its own row. A re-bought bag points at the bag before it.
+  // No foreign key on previousBeanId, so deleting an old bag never blocks or breaks the newer one.
+  if (oldVersion < 6) {
+    await db.execute('ALTER TABLE Bean ADD COLUMN finishedAt TEXT');
+    await db.execute('ALTER TABLE Bean ADD COLUMN previousBeanId INTEGER');
+  }
 }
 Future<void> _createTables(Database db, int version) async {
   await db.execute('''
@@ -88,7 +94,9 @@ roastLevel TEXT NOT NULL,
 roastDate TEXT NOT NULL,
 isBlend INTEGER NOT NULL,
 notes TEXT,
-isFinished INTEGER NOT NULL DEFAULT 0
+isFinished INTEGER NOT NULL DEFAULT 0,
+finishedAt TEXT,
+previousBeanId INTEGER
 )
 ''');
 
