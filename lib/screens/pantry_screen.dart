@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../brew_stats.dart';
+import '../suggest.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
@@ -8,8 +9,10 @@ import '../models/taste_rating.dart';
 import '../theme.dart';
 import '../widgets/best_recipe.dart';
 import '../widgets/buy_again.dart';
+import '../widgets/next_brew_card.dart';
 import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
+import 'add_rating_screen.dart';
 import 'bean_screen.dart';
 
 // Home tab: the bean shelf, or a first-step screen when no beans are saved.
@@ -313,6 +316,14 @@ class _PantryScreenState extends State<PantryScreen> {
     // A new bag with no rated brews yet shows the best recipe of its earlier bags instead.
     final earlier = best == null && !finished ? earlierBagsStats(b, _beans, _brews, _ratings) : null;
     final useEarlier = earlier?.best != null;
+    // The main button brews the suggestion for the method used last with this coffee.
+    final chain = [b.id!, ...earlierBagIds(b, _beans)];
+    final methods = finished ? <String>[] : methodsOf(chain, _brews);
+    final next = methods.isEmpty ? null : suggestNext(chain, methods.first, _brews, _ratings);
+    final last = (_brews.where((x) => x.beanId == b.id).toList()
+          ..sort((x, y) => (y.date ?? DateTime(2000)).compareTo(x.date ?? DateTime(2000))))
+        .firstOrNull;
+    final unrated = !finished && last != null && !_ratings.any((r) => r.brewId == last.id);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -326,6 +337,18 @@ class _PantryScreenState extends State<PantryScreen> {
             BestRecipe(stats: earlier!, title: 'BEST FROM EARLIER BAGS'),
           ] else
             BestRecipe(stats: s, title: finished ? 'BEST FROM THIS BAG' : 'BEST RECIPE'),
+          if (next != null) ...[
+            const SizedBox(height: 6),
+            Text('Next ${next.recipe.method.toLowerCase()}: ${next.headline.toLowerCase()} · ${recipeLine(next.recipe)}',
+                style: TextStyle(color: c.accent, fontSize: 12.5, fontWeight: FontWeight.w700)),
+          ],
+          if (unrated)
+            TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+              onPressed: () => widget.onOpen(AddRatingScreen(brew: last)),
+              icon: const Icon(Icons.star_border, size: 18),
+              label: const Text('Rate your last brew'),
+            ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -346,12 +369,8 @@ class _PantryScreenState extends State<PantryScreen> {
               else
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
-                  onPressed: () => widget.onOpen(switch ((best, earlier?.best)) {
-                    (final Brew mine?, _) => AddBrewScreen(existingBrew: mine, isRepeat: true),
-                    (null, final Brew past?) => AddBrewScreen(existingBrew: past, isRepeat: true, beanId: b.id),
-                    _ => AddBrewScreen(beanId: b.id),
-                  }),
-                  child: Text(best != null ? 'Brew again' : (useEarlier ? 'Start from this' : 'Log a brew')),
+                  onPressed: () => widget.onOpen(next != null ? brewFromSuggestion(next, b.id!) : AddBrewScreen(beanId: b.id)),
+                  child: Text(next != null ? 'Next brew' : 'Log a brew'),
                 ),
             ],
           ),

@@ -23,7 +23,8 @@ class AddBrewScreen extends StatefulWidget {
   final Brew? existingBrew;
   final bool isRepeat;
   final int? beanId; // pre-selects a bean for a new brew
-  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false, this.beanId});
+  final String? tip; // shown at the top instead of the usual tip, e.g. what a suggestion changed
+  const AddBrewScreen({super.key, this.existingBrew, this.isRepeat = false, this.beanId, this.tip});
 
   @override
   State<AddBrewScreen> createState() => _AddBrewScreenState();
@@ -36,6 +37,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   final _yield = TextEditingController(); // drink weight for espresso
   final _temp = TextEditingController();
   final _time = TextEditingController(); // m:ss, or hours for cold brew
+  final _notes = TextEditingController();
 
   DateTime _date = DateTime.now();
   bool _loading = true;
@@ -73,6 +75,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
         _time.text = b.method == 'Cold Brew' ? _fmt(b.brewTimeSeconds! / 3600) : formatBrewTime(b.brewTimeSeconds!);
       }
       _date = widget.isRepeat ? DateTime.now() : (b.date ?? DateTime.now());
+      _notes.text = b.notes ?? ''; // a repeat keeps them too: they usually hold the pour schedule
     }
     for (final c in [_coffee, _water, _yield]) {
       c.addListener(() => setState(() {})); // keeps the ratio line live
@@ -83,7 +86,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in [_grind, _coffee, _water, _yield, _temp, _time]) {
+    for (final c in [_grind, _coffee, _water, _yield, _temp, _time, _notes]) {
       c.dispose();
     }
     super.dispose();
@@ -255,9 +258,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
       waterTemp: _method == 'Filter' ? _num(_temp) : null,
       brewTimeSeconds: seconds,
       withMilk: _withMilk ? 1 : 0,
-      // No input field yet; keep them so editing does not erase them
-      waterType: widget.existingBrew?.waterType,
-      notes: widget.existingBrew?.notes,
+      waterType: widget.existingBrew?.waterType, // no input field yet; kept so editing does not erase it
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
     );
     final int id;
     if (_isNew) {
@@ -330,6 +332,14 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                     onTap: _pickDate,
                   ),
                 ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Notes', hintText: 'Pour schedule, water, anything to remember'),
+                ),
                 if (_equipment.isNotEmpty) ...[
                   _label(c, 'Equipment used'),
                   Padding(
@@ -396,6 +406,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   // The note left when this bean was last rated, e.g. "Grind finer".
   List<Widget> _tip(PantryColors c) {
+    if (widget.tip != null) return _tipBox(c, widget.tip!);
     var note = lastNextTime(_beanId, _allBrews, _ratings);
     final bean = _beans.where((b) => b.id == _beanId).firstOrNull;
     if (note == null && bean != null && !_allBrews.any((x) => x.beanId == bean.id)) {

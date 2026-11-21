@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../brew_stats.dart';
+import '../suggest.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
@@ -8,8 +9,10 @@ import '../models/taste_rating.dart';
 import '../theme.dart';
 import '../widgets/best_recipe.dart';
 import '../widgets/buy_again.dart';
+import '../widgets/next_brew_card.dart';
 import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
+import 'add_rating_screen.dart';
 
 // Everything about one bag: origin, freshness, best recipe and history.
 class BeanScreen extends StatefulWidget {
@@ -195,7 +198,9 @@ class _BeanScreenState extends State<BeanScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final finished = b.isFinished == 1;
     final stats = beanStats(b.id, _brews, _ratings);
-    final earlier = earlierBagsStats(b, _beans, _brews, _ratings);
+    // Suggestions use this bag and the earlier bags of the same coffee, one per method used.
+    final chain = [b.id!, ...earlierBagIds(b, _beans)];
+    final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings)];
     final days = daysSinceRoast(b.roastDate, DateTime.now());
 
     final mine = _brews.where((x) => x.beanId == b.id).toList()
@@ -235,6 +240,13 @@ class _BeanScreenState extends State<BeanScreen> {
                       const SizedBox(width: 24),
                       _stat(c, stats.bestScore?.toString() ?? '–', 'best score'),
                     ]),
+                    // Ratings drive the suggestions, so an unrated last brew is one tap away.
+                    if (!finished && mine.isNotEmpty && !_ratings.any((r) => r.brewId == mine.first.id)) ...[
+                      const SizedBox(height: 12),
+                      _rateBanner(c, mine.first),
+                    ],
+                    if (next.isNotEmpty) const SizedBox(height: 12),
+                    for (final s in next) NextBrewCard(suggestion: s, onBrew: () => _open(brewFromSuggestion(s, b.id!))),
                     const SizedBox(height: 12),
                     Container(
                       width: double.infinity,
@@ -242,28 +254,6 @@ class _BeanScreenState extends State<BeanScreen> {
                       decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16)),
                       child: BestRecipe(stats: stats, title: finished ? 'BEST FROM THIS BAG' : 'BEST RECIPE'),
                     ),
-                    // A new bag has nothing of its own yet: show what worked with the earlier bags.
-                    if (!finished && stats.best == null && earlier.best != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                        decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(16)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            BestRecipe(stats: earlier, title: 'BEST FROM EARLIER BAGS'),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () => _open(AddBrewScreen(existingBrew: earlier.best, isRepeat: true, beanId: b.id)),
-                                child: const Text('Start from this'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                     if (mine.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       Text('History', style: Theme.of(context).textTheme.titleLarge),
@@ -485,6 +475,34 @@ class _BeanScreenState extends State<BeanScreen> {
     });
   }
 
+  Widget _rateBanner(PantryColors c, Brew last) {
+    final when = last.date == null ? '' : ' · ${DateFormat('d MMM, HH:mm').format(last.date!)}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(Icons.star_border, color: c.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Rate your last brew', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('${brewTitle(last)}$when · it shapes your next one', style: TextStyle(color: c.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
+            onPressed: () => _open(AddRatingScreen(brew: last)),
+            child: const Text('Rate it'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _historyRow(PantryColors c, Brew x) {
     final score = _ratings.where((r) => r.brewId == x.id).firstOrNull?.overallScore;
     final day = x.date == null ? '–' : DateFormat('d MMM').format(x.date!);
@@ -503,6 +521,9 @@ class _BeanScreenState extends State<BeanScreen> {
                   Text(brewTitle(x), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                   Text([brewSpec(x), if (x.grindSetting.isNotEmpty) 'grind ${x.grindSetting}'].join(' · '),
                       style: TextStyle(color: c.muted, fontSize: 12)),
+                  if ((x.notes ?? '').isNotEmpty)
+                    Text(x.notes!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.muted, fontSize: 12, fontStyle: FontStyle.italic)),
                 ],
               ),
             ),
