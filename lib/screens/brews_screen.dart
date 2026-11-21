@@ -30,6 +30,9 @@ class _BrewsScreenState extends State<BrewsScreen> {
   String _query = '';
   String _method = 'All';
   bool _topRated = false;
+  bool _showFinished = false; // brews of finished bags are history, shown only on request
+
+  Set<int?> get _finishedIds => {for (final b in _beans) if (b.isFinished == 1) b.id};
 
   @override
   void initState() {
@@ -65,7 +68,9 @@ class _BrewsScreenState extends State<BrewsScreen> {
 
   List<Brew> get _visible {
     final q = _query.trim().toLowerCase();
+    final finished = _finishedIds;
     final list = _brews.where((b) {
+      if (!_showFinished && finished.contains(b.beanId)) return false;
       final matchesMethod = _method == 'All' || b.method == _method;
       final matchesQuery = q.isEmpty || '${b.method} ${_beanName(b)}'.toLowerCase().contains(q);
       return matchesMethod && matchesQuery;
@@ -96,6 +101,8 @@ class _BrewsScreenState extends State<BrewsScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final c = context.pantry;
     final visible = _visible;
+    final finished = _finishedIds;
+    final hasHistory = _brews.any((b) => finished.contains(b.beanId));
 
     // Day headers only make sense when the list is in date order.
     final rows = <Widget>[];
@@ -110,7 +117,7 @@ class _BrewsScreenState extends State<BrewsScreen> {
         ));
         lastDay = day;
       }
-      rows.add(_row(c, b, showDay: _topRated));
+      rows.add(_row(c, b, showDay: _topRated, finished: finished.contains(b.beanId)));
     }
 
     return SafeArea(
@@ -174,8 +181,10 @@ class _BrewsScreenState extends State<BrewsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                Text('Sorted by', style: TextStyle(color: c.muted, fontSize: 12)),
+                if (hasHistory)
+                  _pill(c, 'Finished bags', _showFinished, () => setState(() => _showFinished = !_showFinished)),
                 const Spacer(),
+                Text('Sorted by ', style: TextStyle(color: c.muted, fontSize: 12)),
                 _pill(c, _topRated ? 'Top rated' : 'Newest', false, () => setState(() => _topRated = !_topRated)),
               ],
             ),
@@ -186,7 +195,11 @@ class _BrewsScreenState extends State<BrewsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        _brews.isEmpty ? 'No brews yet. Tap + to log your first one.' : 'No brews match your search.',
+                        _brews.isEmpty
+                            ? 'No brews yet. Tap + to log your first one.'
+                            : (!_showFinished && _brews.every((b) => finished.contains(b.beanId)))
+                                ? 'All your brews are from finished bags. Tap "Finished bags" to see them.'
+                                : 'No brews match your search.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.muted),
                       ),
@@ -224,7 +237,8 @@ class _BrewsScreenState extends State<BrewsScreen> {
     );
   }
 
-  Widget _row(PantryColors c, Brew b, {required bool showDay}) {
+  // A brew of a finished bag is greyed out and marked, so it is clear it's history.
+  Widget _row(PantryColors c, Brew b, {required bool showDay, required bool finished}) {
     final score = _scoreOf[b.id];
     final time = b.date == null ? '' : DateFormat('HH:mm').format(b.date!);
     final when = showDay ? '${_dayLabel(b.date)} $time' : time;
@@ -237,46 +251,50 @@ class _BrewsScreenState extends State<BrewsScreen> {
 
     return InkWell(
       onTap: () => widget.onOpen(AddBrewScreen(existingBrew: b)),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: c.accent, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${brewTitle(b)} · ${_beanName(b)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  Text([brewSpec(b), if (when.isNotEmpty) when].join(' · '), style: TextStyle(color: c.muted, fontSize: 12)),
-                  if (equipment != null)
-                    Text(equipment.join(', '), style: TextStyle(color: c.accent, fontSize: 11.5)),
-                ],
+      child: Opacity(
+        opacity: finished ? 0.5 : 1,
+          child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, color: c.accent, size: 20),
               ),
-            ),
-            if (score != null)
-              Text('$score', style: TextStyle(color: c.accent, fontSize: 17, fontWeight: FontWeight.w700)),
-            IconButton(
-              tooltip: 'Repeat this brew',
-              icon: Icon(Icons.replay, color: c.muted, size: 20),
-              onPressed: () => widget.onOpen(AddBrewScreen(existingBrew: b, isRepeat: true)),
-            ),
-            IconButton(
-              tooltip: score == null ? 'Rate this brew' : 'Edit rating',
-              icon: Icon(score == null ? Icons.star_border : Icons.star, color: c.accent, size: 20),
-              onPressed: () async {
-                final rating = (await DatabaseHelper.instance.getTasteRatings()).where((r) => r.brewId == b.id).firstOrNull;
-                if (!mounted) return;
-                widget.onOpen(AddRatingScreen(brew: b, existingRating: rating));
-              },
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${brewTitle(b)} · ${_beanName(b)}${finished ? ' · finished bag' : ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    Text([brewSpec(b), if (when.isNotEmpty) when].join(' · '), style: TextStyle(color: c.muted, fontSize: 12)),
+                    if (equipment != null)
+                      Text(equipment.join(', '), style: TextStyle(color: c.accent, fontSize: 11.5)),
+                  ],
+                ),
+              ),
+              if (score != null)
+                Text('$score', style: TextStyle(color: c.accent, fontSize: 17, fontWeight: FontWeight.w700)),
+              IconButton(
+                tooltip: 'Repeat this brew',
+                icon: Icon(Icons.replay, color: c.muted, size: 20),
+                onPressed: () => widget.onOpen(AddBrewScreen(existingBrew: b, isRepeat: true)),
+              ),
+              IconButton(
+                tooltip: score == null ? 'Rate this brew' : 'Edit rating',
+                icon: Icon(score == null ? Icons.star_border : Icons.star, color: c.accent, size: 20),
+                onPressed: () async {
+                  final rating = (await DatabaseHelper.instance.getTasteRatings()).where((r) => r.brewId == b.id).firstOrNull;
+                  if (!mounted) return;
+                  widget.onOpen(AddRatingScreen(brew: b, existingRating: rating));
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
