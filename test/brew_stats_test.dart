@@ -136,6 +136,20 @@ void main() {
       expect(next.brand, 'Kafar');
     });
 
+    test('linking keeps the bag as it is, unlinking clears only the link', () {
+      final linked = bag(9).withPrevious(7);
+      expect(linked.previousBeanId, 7);
+      expect(linked.isFinished, 0);
+      expect(linked.withPrevious(null).previousBeanId, isNull);
+      final finished = bag(7, finished: 1).withFinished(true);
+      expect(finished.withPrevious(3).finishedAt, finished.finishedAt);
+    });
+
+    test('two bags bought from the same finished bag: the newest one is current', () {
+      final branched = [bag(1, finished: 1), bag(4, previous: 1), bag(5, previous: 1)];
+      expect(currentBagId(1, branched), 5);
+    });
+
     test('finishing stamps the date, undo clears it', () {
       expect(bag(9).withFinished(true).finishedAt, isNotNull);
       expect(bag(9).withFinished(false).finishedAt, isNull);

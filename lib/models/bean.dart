@@ -31,7 +31,16 @@ class Bean {
     this.previousBeanId,
   });
 
-  Bean withFinished(bool finished) => Bean(
+  Bean withFinished(bool finished) => _copy(
+        isFinished: finished ? 1 : 0,
+        finishedAt: finished ? DateTime.now().toIso8601String() : null,
+        previousBeanId: previousBeanId,
+      );
+
+  // Links this bag to an earlier bag of the same coffee, or unlinks it (null).
+  Bean withPrevious(int? previous) => _copy(isFinished: isFinished, finishedAt: finishedAt, previousBeanId: previous);
+
+  Bean _copy({required int isFinished, String? finishedAt, int? previousBeanId}) => Bean(
         id: id,
         brand: brand,
         name: name,
@@ -43,8 +52,8 @@ class Bean {
         roastDate: roastDate,
         isBlend: isBlend,
         notes: notes,
-        isFinished: finished ? 1 : 0,
-        finishedAt: finished ? DateTime.now().toIso8601String() : null,
+        isFinished: isFinished,
+        finishedAt: finishedAt,
         previousBeanId: previousBeanId,
       );
 
