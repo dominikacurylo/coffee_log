@@ -124,7 +124,17 @@ class _BrewsScreenState extends State<BrewsScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(child: Text('Brews', style: Theme.of(context).textTheme.headlineLarge)),
-                Text('${visible.length} of ${_brews.length}', style: TextStyle(color: c.muted, fontSize: 12)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('${visible.length} of ${_brews.length}', style: TextStyle(color: c.muted, fontSize: 12)),
+                ),
+                const SizedBox(width: 10),
+                // Quick add, without going through the circle menu.
+                IconButton.filledTonal(
+                  tooltip: 'Log a brew',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => widget.onOpen(const AddBrewScreen()),
+                ),
               ],
             ),
           ),

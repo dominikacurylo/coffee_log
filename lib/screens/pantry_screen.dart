@@ -71,11 +71,23 @@ class _PantryScreenState extends State<PantryScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(greeting, style: TextStyle(color: c.muted, fontSize: 13)),
-                Text('Pantry', style: Theme.of(context).textTheme.headlineLarge),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(greeting, style: TextStyle(color: c.muted, fontSize: 13)),
+                      Text('Pantry', style: Theme.of(context).textTheme.headlineLarge),
+                    ],
+                  ),
+                ),
+                // Quick add, without going through the circle menu.
+                IconButton.filledTonal(
+                  tooltip: 'Add a bean',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => widget.onOpen(const AddBeanScreen()),
+                ),
               ],
             ),
           ),
@@ -133,22 +145,32 @@ class _PantryScreenState extends State<PantryScreen> {
   List<Widget> _shelfView(PantryColors c) {
     final shown = _beans.where((b) => (b.isFinished == 1) == _finished).toList();
     if (shown.isEmpty) {
+      // Same drawn empty shelf as the first-launch screen, with words for this shelf.
       return [
+        ..._ghostShelf(c, _finished ? Icons.inventory_2_outlined : Icons.add),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 48, 24, 16),
-          child: Text(
-            _finished
-                ? 'No finished bags yet. When a bag runs out, mark it as finished on its bean page and it moves here with its history.'
-                : 'Every bag is finished. Add a new bean to fill the shelf.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: c.muted, fontSize: 13.5),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            children: [
+              Text(_finished ? 'No finished bags yet' : 'Your shelf is empty', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 6),
+              Text(
+                _finished
+                    ? 'When a bag runs out, open it and tap "Mark bag as finished". It moves here and keeps its history and best recipe.'
+                    : 'Every bag is finished. Add the next coffee you are brewing with.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.muted, fontSize: 13.5),
+              ),
+              if (!_finished) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(onPressed: () => widget.onOpen(const AddBeanScreen()), child: const Text('Add a bean')),
+                ),
+              ],
+            ],
           ),
         ),
-        if (!_finished)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: ElevatedButton(onPressed: () => widget.onOpen(const AddBeanScreen()), child: const Text('Add a bean')),
-          ),
       ];
     }
     final index = _selected.clamp(0, shown.length - 1);
@@ -328,7 +350,8 @@ class _PantryScreenState extends State<PantryScreen> {
 
   // ---------- empty shelf ----------
 
-  List<Widget> _empty(PantryColors c) {
+  // Outlines of three bags on the plank: "nothing here yet".
+  List<Widget> _ghostShelf(PantryColors c, IconData centre) {
     Widget ghost(double w, double h, IconData icon, double turn) => Transform(
           alignment: Alignment.center,
           transform: Matrix4.identity()
@@ -345,7 +368,23 @@ class _PantryScreenState extends State<PantryScreen> {
             child: Icon(icon, color: c.ghost, size: 28),
           ),
         );
+    return [
+      const SizedBox(height: 16),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          ghost(62, 84, Icons.local_mall_outlined, 0.6),
+          ghost(80, 106, centre, 0),
+          ghost(62, 84, Icons.local_mall_outlined, -0.6),
+        ],
+      ),
+      const SizedBox(height: 10),
+      _plank(c),
+    ];
+  }
 
+  List<Widget> _empty(PantryColors c) {
     Widget step(String n, String label) => Expanded(
           child: Column(
             children: [
@@ -357,18 +396,7 @@ class _PantryScreenState extends State<PantryScreen> {
         );
 
     return [
-      const SizedBox(height: 16),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          ghost(62, 84, Icons.local_mall_outlined, 0.6),
-          ghost(80, 106, Icons.add, 0),
-          ghost(62, 84, Icons.local_mall_outlined, -0.6),
-        ],
-      ),
-      const SizedBox(height: 10),
-      _plank(c),
+      ..._ghostShelf(c, Icons.add),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(

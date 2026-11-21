@@ -65,8 +65,9 @@ class _MainNavigationState extends State<MainNavigation> with SingleTickerProvid
 
     // Label, icon, action, and offset from the + button (arc above it).
     final actions = <(String, IconData, VoidCallback, Offset)>[
-      ('Log brew', Icons.local_cafe_outlined, () => _open(const AddBrewScreen()), const Offset(-105, 34)),
-      ('Add bean', Icons.local_mall_outlined, () => _open(const AddBeanScreen()), const Offset(-65, 89)),
+      // Left to right: add a bean, log a brew, repeat the last one (the order you'd use them in).
+      ('Add bean', Icons.local_mall_outlined, () => _open(const AddBeanScreen()), const Offset(-105, 34)),
+      ('Log brew', Icons.local_cafe_outlined, () => _open(const AddBrewScreen()), const Offset(-65, 89)),
       ('Repeat last', Icons.replay, _repeatLast, const Offset(0, 110)),
       ('Timer', Icons.timer_outlined, () => setState(() { _tab = 3; _menu.reverse(); }), const Offset(65, 89)),
       ('Equipment', Icons.coffee_maker_outlined, () => _open(const EquipmentScreen()), const Offset(105, 34)),
