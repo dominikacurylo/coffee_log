@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../brew_stats.dart';
 import '../models/brew.dart';
@@ -194,7 +195,13 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     if (day == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_date));
     if (time == null || !mounted) return;
-    setState(() => _date = DateTime(day.year, day.month, day.day, time.hour, time.minute));
+    var picked = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    // A brew "later today" would count as the newest one and confuse the last-change card.
+    if (picked.isAfter(DateTime.now())) {
+      picked = DateTime.now();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That time is still to come, so it is set to now')));
+    }
+    setState(() => _date = picked);
   }
 
   Future<void> _confirmDelete() async {
@@ -216,8 +223,9 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   Future<void> _save() async {
     void tell(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    final grind = _grind.text.trim();
+    final grind = _grind.text.trim().replaceAll(',', '.');
     if (grind.isEmpty) return tell('Please enter a grind setting');
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(grind)) return tell('Grind setting should be a number, e.g. 14 or 7.4');
 
     int? seconds;
     if (_time.text.trim().isNotEmpty) {
@@ -301,7 +309,12 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 _amount(_method == 'Espresso' ? 'Drink weight' : 'Water', _out, _method == 'Espresso' ? 0.5 : 5),
                 _ratioLine(c),
                 const SizedBox(height: 6),
-                TextField(controller: _grind, decoration: const InputDecoration(labelText: 'Grind setting *', hintText: 'e.g. 14 or 7.4')),
+                TextField(
+                  controller: _grind,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))], // numbers only
+                  decoration: const InputDecoration(labelText: 'Grind setting *', hintText: 'e.g. 14 or 7.4'),
+                ),
                 const SizedBox(height: 10),
                 if (_method == 'Filter') ...[
                   _amount('Water temperature', _temp, 1, unit: '°C'),
