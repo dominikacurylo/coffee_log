@@ -7,18 +7,13 @@ import '../models/taste_rating.dart';
 
 class DatabaseHelper{
   static final DatabaseHelper instance = DatabaseHelper._internal();
-  static Database? _database;
+  static Future<Database>? _database;
 
   DatabaseHelper._internal();
 
-  factory DatabaseHelper() {
-    return instance;
-  }
-Future<Database> get database async { // open database when needed
-  if(_database != null) return _database!; // if already open return it immediately
-  _database = await _initDatabase(); //if not - open and wait
-  return _database!;
-}
+// Opens the database on first use. The Future itself is kept, so two screens asking at the same
+// moment share one open instead of opening the file twice.
+Future<Database> get database => _database ??= _initDatabase();
 
 Future<Database> _initDatabase() async { //go to the right folder and find right file, if it's not there - create it
   final dbPath = await getDatabasesPath(); //asks OS where to store database
@@ -26,7 +21,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 2,
+    version: 6,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -59,6 +54,26 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
     await db.execute('DROP TABLE Brew');
     await db.execute('ALTER TABLE Brew_new RENAME TO Brew');
   }
+  // v2 -> v3: finished bags move to a separate shelf.
+  if (oldVersion < 3) {
+    await db.execute('ALTER TABLE Bean ADD COLUMN isFinished INTEGER NOT NULL DEFAULT 0');
+  }
+  // v3 -> v4: milk drinks are kept apart from black coffee.
+  if (oldVersion < 4) {
+    await db.execute('ALTER TABLE Brew ADD COLUMN withMilk INTEGER NOT NULL DEFAULT 0');
+  }
+  // v4 -> v5: overall score goes from 1-10 to 0-100, and ratings get a "next time" note.
+  // Runs once per database, so old scores are multiplied exactly once.
+  if (oldVersion < 5) {
+    await db.execute('UPDATE TasteRating SET overallScore = overallScore * 10 WHERE overallScore IS NOT NULL');
+    await db.execute('ALTER TABLE TasteRating ADD COLUMN nextTime TEXT');
+  }
+  // v5 -> v6: each bag is its own row. A re-bought bag points at the bag before it.
+  // No foreign key on previousBeanId, so deleting an old bag never blocks or breaks the newer one.
+  if (oldVersion < 6) {
+    await db.execute('ALTER TABLE Bean ADD COLUMN finishedAt TEXT');
+    await db.execute('ALTER TABLE Bean ADD COLUMN previousBeanId INTEGER');
+  }
 }
 Future<void> _createTables(Database db, int version) async {
   await db.execute('''
@@ -73,7 +88,10 @@ process TEXT,
 roastLevel TEXT NOT NULL,
 roastDate TEXT NOT NULL,
 isBlend INTEGER NOT NULL,
-notes TEXT
+notes TEXT,
+isFinished INTEGER NOT NULL DEFAULT 0,
+finishedAt TEXT,
+previousBeanId INTEGER
 )
 ''');
 
@@ -101,6 +119,7 @@ waterType TEXT,
 brewTimeSeconds INTEGER,
 yieldGrams REAL,
 notes TEXT,
+withMilk INTEGER NOT NULL DEFAULT 0,
 FOREIGN KEY (beanId) REFERENCES Bean(id)
 )
 ''');
@@ -120,6 +139,7 @@ favourite INTEGER,
 milk INTEGER,
 flavorTaste TEXT,
 notes TEXT,
+nextTime TEXT,
 FOREIGN KEY (brewId) REFERENCES Brew(id)
 )
 ''');
@@ -158,10 +178,14 @@ Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user
   });
 }
 
-// Brews of a deleted bean are kept (they show as "Unknown Bean"), only the link is cleared.
+// Brews of a deleted bean are kept (they show as "No bean"), only the link is cleared.
+// A later bag that followed this one now follows the bag before it (1 -> 2 -> 3 becomes 1 -> 3).
 Future<int> deleteBean(int id) async {
   Database db = await instance.database;
   return await db.transaction((txn) async {
+    final row = await txn.query('Bean', columns: ['previousBeanId'], where: 'id = ?', whereArgs: [id]);
+    final before = row.isEmpty ? null : row.first['previousBeanId'];
+    await txn.update('Bean', {'previousBeanId': before}, where: 'previousBeanId = ?', whereArgs: [id]);
     await txn.update('Brew', {'beanId': null}, where: 'beanId = ?', whereArgs: [id]);
     return await txn.delete('Bean', where: 'id = ?', whereArgs: [id]);
   });

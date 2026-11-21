@@ -10,6 +10,9 @@ class Bean {
   final String roastDate;
   final int isBlend;
   final String? notes;
+  final int isFinished; // 1 when the bag is empty; it moves to the Finished shelf
+  final String? finishedAt; // when it was marked finished (null for bags finished before this was saved)
+  final int? previousBeanId; // the earlier bag of the same coffee, when this one was "bought again"
 
   Bean ({
     this.id,
@@ -22,11 +25,55 @@ class Bean {
     required this.roastLevel,
     required this.roastDate,
     required this.isBlend,
-    this.notes, 
+    this.notes,
+    this.isFinished = 0,
+    this.finishedAt,
+    this.previousBeanId,
   });
-  
+
+  Bean withFinished(bool finished) => _copy(
+        isFinished: finished ? 1 : 0,
+        finishedAt: finished ? DateTime.now().toIso8601String() : null,
+        previousBeanId: previousBeanId,
+      );
+
+  // Links this bag to an earlier bag of the same coffee, or unlinks it (null).
+  Bean withPrevious(int? previous) => _copy(isFinished: isFinished, finishedAt: finishedAt, previousBeanId: previous);
+
+  Bean _copy({required int isFinished, String? finishedAt, int? previousBeanId}) => Bean(
+        id: id,
+        brand: brand,
+        name: name,
+        country: country,
+        region: region,
+        altitude: altitude,
+        process: process,
+        roastLevel: roastLevel,
+        roastDate: roastDate,
+        isBlend: isBlend,
+        notes: notes,
+        isFinished: isFinished,
+        finishedAt: finishedAt,
+        previousBeanId: previousBeanId,
+      );
+
+  // A fresh bag of the same coffee: same details, new roast date, no brews, linked to this bag.
+  Bean nextBag(DateTime roastDate) => Bean(
+        brand: brand,
+        name: name,
+        country: country,
+        region: region,
+        altitude: altitude,
+        process: process,
+        roastLevel: roastLevel,
+        roastDate: roastDate.toIso8601String(),
+        isBlend: isBlend,
+        notes: notes,
+        previousBeanId: id,
+      );
+
 Map<String, dynamic> toMap(){
-   return {
+    return {
     'id': id,
     'brand' : brand,
     'name' : name,
@@ -38,6 +85,9 @@ Map<String, dynamic> toMap(){
     'roastDate' : roastDate,
     'isBlend' : isBlend,
     'notes' : notes,
+    'isFinished' : isFinished,
+    'finishedAt' : finishedAt,
+    'previousBeanId' : previousBeanId,
     };
 }
 factory Bean.fromMap(Map<String, dynamic> map) {
@@ -53,6 +103,9 @@ factory Bean.fromMap(Map<String, dynamic> map) {
     roastDate: map['roastDate'] as String,
     isBlend: map['isBlend'] as int,
     notes: map['notes'] as String?,
+    isFinished: (map['isFinished'] as int?) ?? 0,
+    finishedAt: map['finishedAt'] as String?,
+    previousBeanId: map['previousBeanId'] as int?,
   );
 }
 }

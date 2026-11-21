@@ -45,4 +45,8 @@ void main() {
     expect(copy.aftertaste, 7);
     expect(copy.flavorTaste, 'berry');
   });
+
+  test('a rating row with no score reads as 0 instead of crashing', () {
+    expect(TasteRating.fromMap({'brewId': 1, 'overallScore': null}).overallScore, 0);
+  });
 }
