@@ -7,18 +7,13 @@ import '../models/taste_rating.dart';
 
 class DatabaseHelper{
   static final DatabaseHelper instance = DatabaseHelper._internal();
-  static Database? _database;
+  static Future<Database>? _database;
 
   DatabaseHelper._internal();
 
-  factory DatabaseHelper() {
-    return instance;
-  }
-Future<Database> get database async { // open database when needed
-  if(_database != null) return _database!; // if already open return it immediately
-  _database = await _initDatabase(); //if not - open and wait
-  return _database!;
-}
+// Opens the database on first use. The Future itself is kept, so two screens asking at the same
+// moment share one open instead of opening the file twice.
+Future<Database> get database => _database ??= _initDatabase();
 
 Future<Database> _initDatabase() async { //go to the right folder and find right file, if it's not there - create it
   final dbPath = await getDatabasesPath(); //asks OS where to store database

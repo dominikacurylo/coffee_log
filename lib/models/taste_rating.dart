@@ -54,7 +54,7 @@ class TasteRating {
     return TasteRating(
       id: map['id'] as int?,
       brewId: map['brewId'] as int?,
-      overallScore: map['overallScore'] as int,
+      overallScore: (map['overallScore'] as int?) ?? 0, // column allows NULL; never seen, but don't crash on it
       acidity: map['acidity'] as int?,
       sweetness: map['sweetness'] as int?,
       bitterness: map['bitterness'] as int?,

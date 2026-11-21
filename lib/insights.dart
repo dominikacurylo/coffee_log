@@ -43,7 +43,8 @@ List<GroupScore> groupScores(List<Rated> rated, String? Function(Brew b) groupOf
 // First number in a grind setting: "7.4" -> 7.4, "14 clicks" -> 14, "fine" -> null.
 double? parseGrind(String setting) {
   final m = RegExp(r'\d+(?:[.,]\d+)?').firstMatch(setting);
-  return m == null ? null : double.parse(m.group(0)!.replaceAll(',', '.'));
+  final v = m == null ? null : double.parse(m.group(0)!.replaceAll(',', '.'));
+  return v != null && v.isFinite ? v : null;
 }
 
 class Change {

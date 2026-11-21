@@ -31,20 +31,13 @@ dependencies:
   flutter:
     sdk: flutter
 
-  cupertino_icons: ^1.0.8
-
   # Database
   sqflite: ^2.3.3+1
   path: ^1.9.0
 
-  # State management
-  provider: ^6.1.2
-
   # Date formatting
   intl: ^0.19.0
 
-  # Unique IDs
-  uuid: ^4.4.2
   google_fonts: ^8.2.1
   
 dev_dependencies:

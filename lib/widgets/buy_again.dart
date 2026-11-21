@@ -7,7 +7,19 @@ import '../models/bean.dart';
 // "Bought it again": asks for the new bag's roast date and saves a fresh bag of the same coffee.
 // The finished bag keeps its brews; the new one starts empty. Returns the new bag's id, or null if cancelled.
 // The new bag follows the newest bag of this coffee, so bags stay in one line (1 -> 2 -> 3).
+bool _busy = false; // a second quick tap is ignored while the first is still asking
+
 Future<int?> buyAgain(BuildContext context, Bean finished, List<Bean> beans) async {
+  if (_busy) return null;
+  _busy = true;
+  try {
+    return await _buyAgain(context, finished, beans);
+  } finally {
+    _busy = false;
+  }
+}
+
+Future<int?> _buyAgain(BuildContext context, Bean finished, List<Bean> beans) async {
   final latestId = currentBagId(finished.id, beans);
   final latest = beans.where((b) => b.id == latestId).firstOrNull ?? finished;
   if (latest.isFinished == 0) {

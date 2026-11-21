@@ -148,7 +148,8 @@ class _EquipmentDialogState extends State<_EquipmentDialog> {
             DropdownButtonFormField<String>(
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Type'),
-              items: equipmentTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+              // An older type that is no longer in the list stays selectable (the dropdown throws otherwise).
+              items: {...equipmentTypes, _type}.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
               onChanged: (v) => setState(() => _type = v!),
             ),
             const SizedBox(height: 10),
