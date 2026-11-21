@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../brew_stats.dart';
 import '../models/bean.dart';
 import '../database/database_helper.dart';
 import '../theme.dart';
+import '../widgets/add_text_dialog.dart';
 
 // Roast names as printed on bags. Older beans may hold free text (e.g. "Light"); it is kept until changed.
 const roastOptions = ['Espresso', 'Filter', 'Omni'];
@@ -27,6 +29,8 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
   String? _process;
   bool _isBlend = false;
   late DateTime _roastDate;
+  // Processes the user typed in on any bean; built-in ones are always shown and never drop off.
+  List<String> _customProcesses = [];
 
   bool get _editing => widget.existingBean != null;
 
@@ -46,6 +50,23 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
       _isBlend = b.isBlend == 1;
       if (_isBlend) _blend.text = b.notes ?? '';
     }
+    _loadCustomProcesses();
+  }
+
+  Future<void> _loadCustomProcesses() async {
+    final beans = await DatabaseHelper.instance.getBeans();
+    if (mounted) setState(() => _customProcesses = customChoices(beans.map((b) => b.process), processOptions));
+  }
+
+  Future<void> _addProcess() async {
+    final name = await showAddTextDialog(context, title: 'Add a process', hint: 'e.g. Carbonic maceration');
+    if (name == null || !mounted) return;
+    // Reuse an existing one that only differs in capitals ("washed" -> "Washed").
+    final existing = [...processOptions, ..._customProcesses].where((p) => p.toLowerCase() == name.toLowerCase()).firstOrNull;
+    setState(() {
+      if (existing == null) _customProcesses.insert(0, name);
+      _process = existing ?? name;
+    });
   }
 
   @override
@@ -117,7 +138,11 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
     final c = context.pantry;
     // Keep an old free-text value selectable so editing never silently drops it.
     final roasts = [...roastOptions, if (_roast != null && !roastOptions.contains(_roast)) _roast!];
-    final processes = [...processOptions, if (_process != null && !processOptions.contains(_process)) _process!];
+    final processes = [
+      ...processOptions,
+      ..._customProcesses,
+      if (_process != null && !processOptions.contains(_process) && !_customProcesses.contains(_process)) _process!,
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -142,7 +167,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
           ),
           _field('Altitude', _altitude, hint: 'e.g. 2000 m'),
           _label(c, 'Process'),
-          _choices(c, processes, _process, (v) => setState(() => _process = v)),
+          _choices(c, processes, _process, (v) => setState(() => _process = v), onAdd: _addProcess, addLabel: 'Add process'),
           _label(c, 'Roast'),
           _choices(c, roasts, _roast, (v) => setState(() => _roast = v)),
           const SizedBox(height: 14),
@@ -192,7 +217,8 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
   }
 
   // Single choice; tapping the selected chip clears it (both fields are optional).
-  Widget _choices(PantryColors c, List<String> options, String? selected, ValueChanged<String?> onChanged) {
+  Widget _choices(PantryColors c, List<String> options, String? selected, ValueChanged<String?> onChanged,
+      {VoidCallback? onAdd, String addLabel = 'Add'}) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -208,6 +234,8 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
             side: BorderSide(color: o == selected ? c.accent : c.line),
             labelStyle: TextStyle(color: o == selected ? c.onAccent : c.ink, fontWeight: FontWeight.w700),
           ),
+        if (onAdd != null)
+          ActionChip(avatar: Icon(Icons.add, size: 18, color: c.accent), label: Text(addLabel), onPressed: onAdd),
       ],
     );
   }

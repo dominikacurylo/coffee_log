@@ -32,70 +32,14 @@ class _EquipmentScreenState extends State<EquipmentScreen> {
 
   // One dialog for both add (existing == null) and edit.
   Future<void> _showForm({Equipment? existing}) async {
-    final brandController = TextEditingController(text: existing?.brand ?? '');
-    final nameController = TextEditingController(text: existing?.name ?? '');
-    final notesController = TextEditingController(text: existing?.notes ?? '');
-    String type = existing?.type ?? equipmentTypes.first;
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add equipment' : 'Edit equipment'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  decoration: const InputDecoration(labelText: 'Type'),
-                  items: equipmentTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                  onChanged: (v) => setDialogState(() => type = v!),
-                ),
-                TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (Required)')),
-                TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Name (Required)')),
-                TextField(controller: notesController, decoration: const InputDecoration(labelText: 'Notes (Optional)')),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(
-              onPressed: () {
-                if (brandController.text.trim().isEmpty || nameController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    const SnackBar(content: Text('Please enter a Brand and Name')),
-                  );
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (saved == true) {
-      final notes = notesController.text.trim();
-      final item = Equipment(
-        id: existing?.id,
-        type: type,
-        brand: brandController.text.trim(),
-        name: nameController.text.trim(),
-        notes: notes.isEmpty ? null : notes,
-      );
-      if (existing == null) {
-        await DatabaseHelper.instance.insertEquipment(item);
-      } else {
-        await DatabaseHelper.instance.updateEquipment(item);
-      }
-      await _load();
+    final item = await showDialog<Equipment>(context: context, builder: (_) => _EquipmentDialog(existing: existing));
+    if (item == null) return; // cancelled
+    if (existing == null) {
+      await DatabaseHelper.instance.insertEquipment(item);
+    } else {
+      await DatabaseHelper.instance.updateEquipment(item);
     }
-    brandController.dispose();
-    nameController.dispose();
-    notesController.dispose();
+    await _load();
   }
 
   Future<void> _confirmDelete(Equipment item) async {
@@ -150,6 +94,84 @@ class _EquipmentScreenState extends State<EquipmentScreen> {
         onPressed: () => _showForm(),
         child: const Icon(Icons.add),
       ),
+    );
+  }
+}
+
+// Add/edit dialog. It owns its text controllers, so they are freed only after the dialog has
+// fully closed (freeing them right after showDialog returned caused a red error screen).
+class _EquipmentDialog extends StatefulWidget {
+  const _EquipmentDialog({this.existing});
+
+  final Equipment? existing;
+
+  @override
+  State<_EquipmentDialog> createState() => _EquipmentDialogState();
+}
+
+class _EquipmentDialogState extends State<_EquipmentDialog> {
+  late final _brand = TextEditingController(text: widget.existing?.brand ?? '');
+  late final _name = TextEditingController(text: widget.existing?.name ?? '');
+  late final _notes = TextEditingController(text: widget.existing?.notes ?? '');
+  late String _type = widget.existing?.type ?? equipmentTypes.first;
+  bool _tried = false; // show "required" errors only after the first Save tap
+
+  @override
+  void dispose() {
+    _brand.dispose();
+    _name.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final brand = _brand.text.trim(), name = _name.text.trim(), notes = _notes.text.trim();
+    if (brand.isEmpty || name.isEmpty) {
+      setState(() => _tried = true);
+      return;
+    }
+    Navigator.pop(
+      context,
+      Equipment(id: widget.existing?.id, type: _type, brand: brand, name: name, notes: notes.isEmpty ? null : notes),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String? required(TextEditingController c) => _tried && c.text.trim().isEmpty ? 'Required' : null;
+    return AlertDialog(
+      title: Text(widget.existing == null ? 'Add equipment' : 'Edit equipment'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _type,
+              decoration: const InputDecoration(labelText: 'Type'),
+              items: equipmentTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+              onChanged: (v) => setState(() => _type = v!),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _brand,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: 'Brand *', errorText: required(_brand)),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _name,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: 'Name *', errorText: required(_name)),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _notes, decoration: const InputDecoration(labelText: 'Notes')),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }
