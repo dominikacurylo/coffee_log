@@ -121,7 +121,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        textStyle: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 15), // a plain TextStyle fell back to Roboto
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
