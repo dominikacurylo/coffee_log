@@ -183,10 +183,14 @@ Future<List<Bean>> getBeans() async { //Provides a list of saved beans when user
   });
 }
 
-// Brews of a deleted bean are kept (they show as "Unknown Bean"), only the link is cleared.
+// Brews of a deleted bean are kept (they show as "No bean"), only the link is cleared.
+// A later bag that followed this one now follows the bag before it (1 -> 2 -> 3 becomes 1 -> 3).
 Future<int> deleteBean(int id) async {
   Database db = await instance.database;
   return await db.transaction((txn) async {
+    final row = await txn.query('Bean', columns: ['previousBeanId'], where: 'id = ?', whereArgs: [id]);
+    final before = row.isEmpty ? null : row.first['previousBeanId'];
+    await txn.update('Bean', {'previousBeanId': before}, where: 'previousBeanId = ?', whereArgs: [id]);
     await txn.update('Brew', {'beanId': null}, where: 'beanId = ?', whereArgs: [id]);
     return await txn.delete('Bean', where: 'id = ?', whereArgs: [id]);
   });

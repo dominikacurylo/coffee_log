@@ -81,8 +81,9 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete bean?'),
-        content: const Text('Brews made with this bean are kept, but will show as "No bean".'),
+        title: const Text('Delete this bag?'),
+        content: const Text('For a bag added by mistake. It is removed for good, not moved to Finished. '
+            'Brews made with it are kept, but will show as "No bean".'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
@@ -151,7 +152,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
         leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Close without saving', onPressed: () => Navigator.pop(context)),
         title: Text(_editing ? 'Edit bean' : 'New bean'),
         actions: [
-          if (_editing) IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete bean', onPressed: _confirmDelete),
+          if (_editing) IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete bag', onPressed: _confirmDelete),
           TextButton(onPressed: _save, child: const Text('Save')),
         ],
       ),
