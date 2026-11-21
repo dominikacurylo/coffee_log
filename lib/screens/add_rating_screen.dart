@@ -4,12 +4,11 @@ import '../brew_stats.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
+import '../suggest.dart';
 import '../theme.dart';
 import '../widgets/add_text_dialog.dart';
 
 const _flavours = ['Berry', 'Citrus', 'Stone fruit', 'Floral', 'Honey', 'Caramel', 'Chocolate', 'Nutty', 'Spice'];
-const _grindNext = ['Grind finer', 'Grind coarser'];
-const _timeNext = ['Brew shorter', 'Brew longer'];
 
 class AddRatingScreen extends StatefulWidget {
   final Brew brew;
@@ -26,8 +25,8 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
   // Describe the cup (1-10). They never change the overall score.
   final Map<String, double> _taste = {'Acidity': 5, 'Sweetness': 5, 'Bitterness': 5, 'Body': 5, 'Strength': 5};
   final Set<String> _flavourSet = {};
-  String? _grind; // null = same grind next time
-  String? _time; // null = same time next time
+  // "Next time" choice per row (grind, time, strength, temperature); null = keep it the same.
+  final Map<List<String>, String?> _next = {grindNext: null, timeNext: null, strengthNext: null, tempNext: null};
   bool _favourite = false;
   final _notes = TextEditingController();
   String _beanName = '';
@@ -49,8 +48,9 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
       _taste['Strength'] = (r.strength ?? 5).toDouble();
       _flavourSet.addAll((r.flavorTaste ?? '').split(',').map((s) => s.trim()).where((s) => s.isNotEmpty));
       final next = r.nextTime ?? '';
-      _grind = _grindNext.where(next.contains).firstOrNull;
-      _time = _timeNext.where(next.contains).firstOrNull;
+      for (final row in _next.keys) {
+        _next[row] = row.where(next.contains).firstOrNull;
+      }
       _favourite = r.favourite == 1;
       _notes.text = r.notes ?? '';
     }
@@ -93,7 +93,10 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
     }
     if (_saving) return;
     _saving = true;
-    final next = [?_grind, ?_time].join(' · ');
+    final next = [
+      for (final e in _next.entries)
+        if (e.key != tempNext || widget.brew.method == 'Filter') ?e.value,
+    ].join(' · ');
     final r = widget.existingRating;
     final rating = TasteRating(
       id: r?.id,
@@ -217,14 +220,17 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
             ],
           ),
           _label(c, 'Next time with this bean'),
-          _nextRow(c, _grindNext, _grind, 'Same grind', (v) => setState(() => _grind = v)),
-          const SizedBox(height: 8),
-          _nextRow(c, _timeNext, _time, 'Same time', (v) => setState(() => _time = v)),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('You will see this tip the next time you log a brew with this bean.',
-                style: TextStyle(color: c.muted, fontSize: 12)),
-          ),
+          for (final (row, same) in [
+            (grindNext, 'Same grind'),
+            (timeNext, 'Same time'),
+            (strengthNext, 'Same strength'),
+            if (b.method == 'Filter') (tempNext, 'Same temp'),
+          ]) ...[
+            _nextRow(c, row, _next[row], same, (v) => setState(() => _next[row] = v)),
+            const SizedBox(height: 8),
+          ],
+          Text('Your next brew of this coffee is worked out from this. "Same" means keep it.',
+              style: TextStyle(color: c.muted, fontSize: 12)),
           const SizedBox(height: 12),
           _card(
             c,

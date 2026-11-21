@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../brew_stats.dart';
 import '../database/database_helper.dart';
 import '../insights.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
+import '../suggest.dart';
 import '../theme.dart';
+import '../widgets/next_brew_card.dart';
 import 'bean_screen.dart';
 
 // Insights tab: what scores best, per bean and per kind of bean, and what the last change did.
@@ -24,6 +27,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   bool _loading = true;
   bool _milk = false; // black coffee or milk drinks; never mixed
   bool _withFinished = false; // finished bags are left out unless switched on
+  String? _method; // grind and recipes only compare within one method; null = the most rated one
   String _groupBy = 'Origin';
   int? _chartBean;
 
@@ -61,8 +65,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final finishedIds = {for (final b in _beans) if (b.isFinished == 1) b.id};
     final brews = _withFinished ? _brews : _brews.where((b) => !finishedIds.contains(b.beanId)).toList();
     final skippedBags = finishedIds.where((id) => _brews.any((b) => b.beanId == id)).length;
-    final rated = ratedBrews(brews, _ratings, milk: _milk);
-    final kindCount = brews.where((b) => (b.withMilk == 1) == _milk).length;
+    final kindRated = ratedBrews(brews, _ratings, milk: _milk);
+    // Methods with rated brews, the most rated first.
+    final count = <String, int>{};
+    for (final r in kindRated) {
+      count[r.brew.method] = (count[r.brew.method] ?? 0) + 1;
+    }
+    final methods = count.keys.toList()..sort((a, b) => count[b]!.compareTo(count[a]!));
+    final method = methods.contains(_method) ? _method : methods.firstOrNull;
+    final rated = kindRated.where((r) => r.brew.method == method).toList();
+    final kindCount = brews.where((b) => (b.withMilk == 1) == _milk && b.method == method).length;
 
     return SafeArea(
       bottom: false,
@@ -104,6 +116,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
             )
           else ...[
+            const SizedBox(height: 10),
+            _methodSwitch(c, methods, method!),
+            ..._nextBrews(c, method),
             const SizedBox(height: 14),
             Row(children: [
               _tile(c, '$kindCount', kindCount == 1 ? 'brew' : 'brews'),
@@ -156,6 +171,39 @@ class _InsightsScreenState extends State<InsightsScreen> {
       decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(20)),
       child: Row(children: [tab('Black coffee', false), tab('With milk', true)]),
     );
+  }
+
+  Widget _methodSwitch(PantryColors c, List<String> methods, String selected) => Wrap(
+        spacing: 8,
+        children: [
+          for (final m in methods)
+            ChoiceChip(
+              label: Text(m),
+              selected: m == selected,
+              showCheckmark: false,
+              onSelected: (_) => setState(() {
+                _method = m;
+                _chartBean = null;
+              }),
+              selectedColor: c.accent,
+              labelStyle: TextStyle(color: m == selected ? c.onAccent : c.ink, fontWeight: FontWeight.w700),
+            ),
+        ],
+      );
+
+  // What to brew next with each bag on the shelf, for this method.
+  List<Widget> _nextBrews(PantryColors c, String method) {
+    final cards = <Widget>[
+      for (final bag in _beans.where((b) => b.isFinished == 0))
+        if (suggestNext([bag.id!, ...earlierBagIds(bag, _beans)], method, _brews, _ratings) case final s?)
+          NextBrewCard(
+            suggestion: s,
+            title: _beanName(bag),
+            onBrew: () => widget.onOpen(brewFromSuggestion(s, bag.id!)),
+          ),
+    ];
+    if (cards.isEmpty) return const [];
+    return [_section(context, 'Your next brews'), ...cards];
   }
 
   Widget _tile(PantryColors c, String value, String label) => Expanded(
