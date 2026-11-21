@@ -29,6 +29,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
   String? _process;
   bool _isBlend = false;
   late DateTime _roastDate;
+  bool _saving = false; // a second tap on Save must not add the bag twice
   // Processes the user typed in on any bean; built-in ones are always shown and never drop off.
   List<String> _customProcesses = [];
 
@@ -100,7 +101,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _roastDate.isAfter(now) ? now : _roastDate,
-      firstDate: DateTime(now.year - 2),
+      firstDate: DateTime(2000), // the picker throws if the current date is before firstDate
       lastDate: now,
     );
     if (picked != null) setState(() => _roastDate = picked);
@@ -112,6 +113,8 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter the roaster and the country')));
       return;
     }
+    if (_saving) return;
+    _saving = true;
     final bean = Bean(
       id: widget.existingBean?.id,
       brand: _brand.text.trim(),

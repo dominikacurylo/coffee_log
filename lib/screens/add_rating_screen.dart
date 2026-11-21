@@ -33,6 +33,7 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
   String _beanName = '';
   List<String> _custom = []; // flavours the user added over time, most used first
   bool _showAllFlavours = false;
+  bool _saving = false; // a second tap on Save must not add a second rating
   static const _customShown = 6; // keeps the list short after long use; the rest sit behind "+N more"
 
   @override
@@ -90,6 +91,8 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cannot rate an unsaved brew')));
       return;
     }
+    if (_saving) return;
+    _saving = true;
     final next = [?_grind, ?_time].join(' · ');
     final r = widget.existingRating;
     final rating = TasteRating(

@@ -53,4 +53,8 @@ void main() {
     expect(c.diffs, ['Grind 7 → 7.4', 'Drink 36 → 40.5 g']);
     expect(lastChange([Rated(brews.first, 50)]), isNull);
   });
+
+  test('a grind with hundreds of digits is not charted instead of breaking the chart', () {
+    expect(parseGrind('1' * 400), isNull);
+  });
 }

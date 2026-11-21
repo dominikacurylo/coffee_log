@@ -48,6 +48,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
   final Set<int> _equipmentIds = {};
   Timer? _timer;
   int _elapsed = 0;
+  bool _saving = false; // a second tap on Save must not log the brew twice
 
   bool get _isNew => widget.existingBrew == null || widget.isRepeat;
   bool get _cold => _method == 'Cold Brew';
@@ -115,8 +116,12 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
     return r == r.roundToDouble() ? r.toInt().toString() : r.toString();
   }
 
-  // Accepts "18,5" as well as "18.5" (many phone keyboards type a comma)
-  double? _num(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.'));
+  // Accepts "18,5" as well as "18.5" (many phone keyboards type a comma). "NaN", "1e400" and
+  // negative numbers count as empty: they would crash rounding or make no sense as an amount.
+  double? _num(TextEditingController c) {
+    final v = double.tryParse(c.text.trim().replaceAll(',', '.'));
+    return v != null && v.isFinite && v >= 0 && v < 100000 ? v : null;
+  }
 
   void _step(TextEditingController c, double by) {
     final v = ((_num(c) ?? 0) + by).clamp(0, 9999).toDouble();
@@ -225,6 +230,8 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
         if (seconds == null) return tell('Brew time should look like 2:45');
       }
     }
+    if (_saving) return;
+    _saving = true;
     _timer?.cancel();
 
     final brew = Brew(
