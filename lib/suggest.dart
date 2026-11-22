@@ -52,6 +52,8 @@ Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<
   if (rated.isEmpty) return null;
   int score(Brew b) => ratingOf[b.id]!.overallScore;
   final latest = rated.first;
+  // Scores of a milk drink and a black coffee aren't comparable: compare with the same kind only.
+  rated.removeWhere((b) => b.withMilk != latest.withMilk);
   final best = rated.reduce((a, b) => score(b) > score(a) ? b : a); // newest wins a tie (list is newest first)
   final notes = (ratingOf[latest.id]!.nextTime ?? '').split(' · ').map((s) => s.trim()).toSet();
 
