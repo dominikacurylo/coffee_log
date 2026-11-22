@@ -40,7 +40,8 @@ double grindStep(Iterable<String> settings) {
 
 // [brews] and [ratings] are everything; only brews of [bagIds] (a bag and its earlier bags)
 // made with [method] count. Null when none of them is rated.
-Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<TasteRating> ratings) {
+// [higherIsFiner] comes from Settings: which way "finer" moves the grind number.
+Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<TasteRating> ratings, {bool higherIsFiner = false}) {
   final ratingOf = {for (final r in ratings) if (r.brewId != null) r.brewId!: r};
   final mine = brews.where((b) => bagIds.contains(b.beanId) && b.method == method).toList();
   final rated = mine.where((b) => ratingOf.containsKey(b.id)).toList()
@@ -56,7 +57,8 @@ Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<
 
   if (notes.any((n) => [...grindNext, ...timeNext, ...strengthNext, ...tempNext].contains(n))) {
     final changes = <String>[];
-    final recipe = _adjust(latest, notes, grindStep(mine.map((b) => b.grindSetting)), changes);
+    final step = grindStep(mine.map((b) => b.grindSetting)) * (higherIsFiner ? -1 : 1);
+    final recipe = _adjust(latest, notes, step, changes);
     return Suggestion(
       recipe: recipe,
       headline: 'Adjust from your last brew',
@@ -95,6 +97,7 @@ Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<
 }
 
 // Applies the noted changes to [b]. Amounts that were never entered are left out and only described.
+// [step] is one grind click in the "coarser" direction (negative when higher numbers are finer).
 Brew _adjust(Brew b, Set<String> notes, double step, List<String> changes) {
   var grind = b.grindSetting;
   final g = parseGrind(grind);

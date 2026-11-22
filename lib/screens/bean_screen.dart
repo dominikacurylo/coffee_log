@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../brew_stats.dart';
+import '../settings.dart';
 import '../suggest.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
@@ -200,7 +201,7 @@ class _BeanScreenState extends State<BeanScreen> {
     final stats = beanStats(b.id, _brews, _ratings);
     // Suggestions use this bag and the earlier bags of the same coffee, one per method used.
     final chain = [b.id!, ...earlierBagIds(b, _beans)];
-    final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings)];
+    final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings, higherIsFiner: AppSettings.instance.higherIsFiner)];
     final days = daysSinceRoast(b.roastDate, DateTime.now());
 
     final mine = _brews.where((x) => x.beanId == b.id).toList()

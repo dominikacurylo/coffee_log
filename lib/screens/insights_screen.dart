@@ -5,6 +5,7 @@ import '../insights.dart';
 import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
+import '../settings.dart';
 import '../suggest.dart';
 import '../theme.dart';
 import '../widgets/next_brew_card.dart';
@@ -195,7 +196,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
   List<Widget> _nextBrews(PantryColors c, String method) {
     final cards = <Widget>[
       for (final bag in _beans.where((b) => b.isFinished == 0))
-        if (suggestNext([bag.id!, ...earlierBagIds(bag, _beans)], method, _brews, _ratings) case final s?)
+        if (suggestNext([bag.id!, ...earlierBagIds(bag, _beans)], method, _brews, _ratings,
+            higherIsFiner: AppSettings.instance.higherIsFiner) case final s?)
           NextBrewCard(
             suggestion: s,
             title: _beanName(bag),
