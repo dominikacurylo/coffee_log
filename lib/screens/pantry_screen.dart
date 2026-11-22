@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../brew_stats.dart';
+import '../settings.dart';
 import '../suggest.dart';
 import '../database/database_helper.dart';
 import '../models/bean.dart';
@@ -14,6 +15,7 @@ import 'add_bean_screen.dart';
 import 'add_brew_screen.dart';
 import 'add_rating_screen.dart';
 import 'bean_screen.dart';
+import 'settings_screen.dart';
 
 // Home tab: the bean shelf, or a first-step screen when no beans are saved.
 class PantryScreen extends StatefulWidget {
@@ -86,6 +88,11 @@ class _PantryScreenState extends State<PantryScreen> {
                       Text('Pantry', style: Theme.of(context).textTheme.headlineLarge),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Settings',
+                  icon: Icon(Icons.settings_outlined, color: c.muted),
+                  onPressed: () => widget.onOpen(const SettingsScreen()),
                 ),
                 // Quick add, without going through the circle menu.
                 IconButton.filledTonal(
@@ -319,7 +326,7 @@ class _PantryScreenState extends State<PantryScreen> {
     // The main button brews the suggestion for the method used last with this coffee.
     final chain = [b.id!, ...earlierBagIds(b, _beans)];
     final methods = finished ? <String>[] : methodsOf(chain, _brews);
-    final next = methods.isEmpty ? null : suggestNext(chain, methods.first, _brews, _ratings);
+    final next = methods.isEmpty ? null : suggestNext(chain, methods.first, _brews, _ratings, higherIsFiner: AppSettings.instance.higherIsFiner);
     final last = (_brews.where((x) => x.beanId == b.id).toList()
           ..sort((x, y) => (y.date ?? DateTime(2000)).compareTo(x.date ?? DateTime(2000))))
         .firstOrNull;
