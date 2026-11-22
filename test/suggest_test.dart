@@ -56,6 +56,11 @@ void main() {
     expect(suggestNext([2], 'Espresso', brews, [rate(1, 80)]), isNull);
   });
 
+  test('"grind finer" goes up when the grinder counts the other way (Settings)', () {
+    final s = suggestNext([1], 'Espresso', [brew(1, '7.4')], [rate(1, 80, 'Grind finer')], higherIsFiner: true)!;
+    expect(s.recipe.grindSetting, '7.5');
+  });
+
   test('grind step falls back to 0.1 or 1', () {
     expect(grindStep(['7.4']), 0.1);
     expect(grindStep(['14']), 1);

@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'screens/main_navigation.dart';
+import 'settings.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppSettings.load(); // the theme is known before the first frame, so there is no flash
   // Fonts ship inside the app (assets/google_fonts), so nothing is downloaded and offline looks the same.
   GoogleFonts.config.allowRuntimeFetching = false;
   // The fonts' licence (OFL) must travel with them; it shows on Flutter's licence page.
@@ -21,12 +24,15 @@ class CoffeeLogApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CoffeeLog',
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: ThemeMode.system, // follows the phone's light/dark setting
-      home: const MainNavigation(),
+    return ListenableBuilder(
+      listenable: AppSettings.instance, // the theme switch in Settings applies straight away
+      builder: (context, _) => MaterialApp(
+        title: 'CoffeeLog',
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: AppSettings.instance.themeMode,
+        home: const MainNavigation(),
+      ),
     );
   }
 }
