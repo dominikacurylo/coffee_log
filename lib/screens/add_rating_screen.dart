@@ -63,7 +63,7 @@ class _AddRatingScreenState extends State<AddRatingScreen> {
     final bean = beans.where((b) => b.id == widget.brew.beanId).firstOrNull;
     if (!mounted) return;
     setState(() {
-      if (bean != null) _beanName = bean.name ?? bean.brand;
+      if (bean != null) _beanName = bean.title;
       _custom = customFlavours(ratings, _flavours);
     });
   }

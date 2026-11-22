@@ -54,8 +54,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Bean? _bean(int? id) => _beans.where((b) => b.id == id).firstOrNull;
   // Adds the country when two beans share a name (e.g. two "Kafar" bags), so rows stay tellable apart.
   String _beanName(Bean b) {
-    final name = b.name ?? b.brand;
-    final twins = _beans.where((x) => (x.name ?? x.brand) == name).length;
+    final name = b.title;
+    final twins = _beans.where((x) => x.title == name).length;
     return twins > 1 ? '$name · ${b.country}' : name;
   }
 

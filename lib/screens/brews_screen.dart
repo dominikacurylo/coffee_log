@@ -63,7 +63,7 @@ class _BrewsScreenState extends State<BrewsScreen> {
 
   String _beanName(Brew b) {
     final bean = _beans.where((x) => x.id == b.beanId).firstOrNull;
-    return bean == null ? 'No bean' : (bean.name ?? bean.brand);
+    return bean == null ? 'No bean' : bean.title;
   }
 
   List<Brew> get _visible {

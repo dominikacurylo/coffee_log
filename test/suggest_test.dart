@@ -61,6 +61,13 @@ void main() {
     expect(s.recipe.grindSetting, '7.5');
   });
 
+  test('a milk drink is never compared with a black coffee score', () {
+    final milk = Brew(id: 2, method: 'Espresso', beanId: 1, date: DateTime(2026, 11, 2), grindSetting: '7.4', withMilk: 1);
+    final s = suggestNext([1], 'Espresso', [brew(1, '7.4'), milk], [rate(1, 90), rate(2, 70)])!;
+    expect(s.headline, 'Repeat your last brew'); // not "back to your best" (the 90 was black)
+    expect(s.recipe.withMilk, 1);
+  });
+
   test('grind step falls back to 0.1 or 1', () {
     expect(grindStep(['7.4']), 0.1);
     expect(grindStep(['14']), 1);

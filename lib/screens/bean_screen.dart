@@ -135,7 +135,7 @@ class _BeanScreenState extends State<BeanScreen> {
             ),
             for (final x in options)
               ListTile(
-                title: Text(x.name ?? x.brand),
+                title: Text(x.title),
                 subtitle: Text([
                   if (x.name != null) x.brand,
                   x.country,
@@ -198,7 +198,8 @@ class _BeanScreenState extends State<BeanScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final finished = b.isFinished == 1;
-    final stats = beanStats(b.id, _brews, _ratings);
+    final split = bagStats(b.id, _brews, _ratings);
+    final stats = split.main;
     // Suggestions use this bag and the earlier bags of the same coffee, one per method used.
     final chain = [b.id!, ...earlierBagIds(b, _beans)];
     final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings, higherIsFiner: AppSettings.instance.higherIsFiner)];
@@ -221,8 +222,8 @@ class _BeanScreenState extends State<BeanScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(b.name ?? b.brand, style: Theme.of(context).textTheme.headlineLarge),
-                    if (b.name != null) Text(b.brand.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 12, letterSpacing: 0.8)),
+                    Text(b.title, style: Theme.of(context).textTheme.headlineLarge),
+                    if ((b.name ?? '').trim().isNotEmpty) Text(b.brand.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 12, letterSpacing: 0.8)),
                     if (finished)
                       _finishedBanner(c, b)
                     else if (days != null && days >= 0)
@@ -235,12 +236,16 @@ class _BeanScreenState extends State<BeanScreen> {
                     ],
                     const SizedBox(height: 14),
                     Row(children: [
-                      _stat(c, stats.avgScore?.toStringAsFixed(0) ?? '–', 'avg rating'),
+                      _stat(c, stats.avgScore?.toStringAsFixed(0) ?? '–', split.avgLabel),
                       const SizedBox(width: 24),
-                      _stat(c, '${stats.brewCount}', stats.brewCount == 1 ? 'brew' : 'brews'),
+                      _stat(c, '${split.total}', split.total == 1 ? 'brew' : 'brews'),
                       const SizedBox(width: 24),
                       _stat(c, stats.bestScore?.toString() ?? '–', 'best score'),
                     ]),
+                    if (split.split != null) ...[
+                      const SizedBox(height: 4),
+                      Text(split.split!, style: TextStyle(color: c.muted, fontSize: 12.5)),
+                    ],
                     // Ratings drive the suggestions, so an unrated last brew is one tap away.
                     if (!finished && mine.isNotEmpty && !_ratings.any((r) => r.brewId == mine.first.id)) ...[
                       const SizedBox(height: 12),

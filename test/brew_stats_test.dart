@@ -103,6 +103,29 @@ void main() {
     expect(brewSpec(Brew(method: 'Filter', grindSetting: '1')), 'No amounts');
   });
 
+  test('black coffee and milk drinks are averaged apart', () {
+    final mixed = [
+      brew(1, 7, DateTime(2026, 11, 1)),
+      Brew(id: 2, method: 'Espresso', beanId: 7, grindSetting: '7', withMilk: 1),
+      Brew(id: 3, method: 'Espresso', beanId: 7, grindSetting: '7', withMilk: 1),
+    ];
+    final r = [TasteRating(brewId: 1, overallScore: 90), TasteRating(brewId: 2, overallScore: 50)];
+    final s = bagStats(7, mixed, r);
+    expect(s.main.avgScore, 90); // black only, not (90 + 50) / 2
+    expect(s.avgLabel, 'avg black');
+    expect(s.total, 3);
+    expect(s.split, '1 black · 2 with milk · with milk avg 50');
+    // Only milk drinks rated: they become the main numbers.
+    final milkOnly = bagStats(7, mixed.skip(1).toList(), r);
+    expect(milkOnly.mainIsMilk, isTrue);
+    expect(milkOnly.avgLabel, 'avg with milk');
+    expect(milkOnly.split, isNull);
+  });
+
+  test('a bag without a coffee name is called by roaster and country', () {
+    expect(bag(1).title, 'Kafar · Kenya');
+  });
+
   group('bags of the same coffee', () {
     // 7 finished -> 8 finished -> 9 on the shelf
     final beans = [bag(7, finished: 1), bag(8, previous: 7, finished: 1), bag(9, previous: 8)];

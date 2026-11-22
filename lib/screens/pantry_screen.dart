@@ -257,7 +257,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 right: 8,
                 bottom: 8,
                 child: Text(
-                  b.name ?? b.brand,
+                  b.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
@@ -282,8 +282,10 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   Widget _detail(PantryColors c, Bean b) {
-    final s = beanStats(b.id, _brews, _ratings);
-    final facts = [if (b.name != null) b.brand, b.country, if (b.process != null && b.process!.isNotEmpty) b.process!];
+    final split = bagStats(b.id, _brews, _ratings);
+    final s = split.main;
+    final named = (b.name ?? '').trim().isNotEmpty; // otherwise roaster and country are the title already
+    final facts = [if (named) b.brand, if (named) b.country, if (b.process != null && b.process!.isNotEmpty) b.process!];
     final finishedOn = DateTime.tryParse(b.finishedAt ?? '');
     final hasRoast = b.roastLevel.isNotEmpty && b.roastLevel != 'Unknown';
 
@@ -293,12 +295,14 @@ class _PantryScreenState extends State<PantryScreen> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Expanded(child: Text(b.name ?? b.brand, style: Theme.of(context).textTheme.headlineSmall)),
+            Expanded(child: Text(b.title, style: Theme.of(context).textTheme.headlineSmall)),
             if (hasRoast) _chip(c, '${b.roastLevel} roast'),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(facts.join(' · '), style: TextStyle(color: c.muted, fontSize: 12.5)),
+        if (facts.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(facts.join(' · '), style: TextStyle(color: c.muted, fontSize: 12.5)),
+        ],
         if (b.isFinished == 1) ...[
           const SizedBox(height: 6),
           _chip(c, finishedOn == null ? 'Finished bag' : 'Finished ${DateFormat('d MMM').format(finishedOn)}'),
@@ -306,11 +310,12 @@ class _PantryScreenState extends State<PantryScreen> {
         const SizedBox(height: 10),
         Row(
           children: [
-            _stat(c, s.avgScore?.toStringAsFixed(0) ?? '–', 'avg rating'),
+            _stat(c, s.avgScore?.toStringAsFixed(0) ?? '–', split.avgLabel),
             const SizedBox(width: 24),
-            _stat(c, '${s.brewCount}', s.brewCount == 1 ? 'brew' : 'brews'),
+            _stat(c, '${split.total}', split.total == 1 ? 'brew' : 'brews'),
           ],
         ),
+        if (split.split != null) Text(split.split!, style: TextStyle(color: c.muted, fontSize: 12)),
         const SizedBox(height: 12),
         _recipeCard(c, b, s),
       ],

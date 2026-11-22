@@ -167,7 +167,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             for (final b in [...shelf, ...finished])
               ListTile(
                 leading: const CircleAvatar(backgroundImage: AssetImage('assets/images/bean_placeholder.jpg')),
-                title: Text(b.name ?? b.brand),
+                title: Text(b.title),
                 subtitle: Text(b.isFinished == 1 ? '${b.country} · finished bag' : b.country),
                 trailing: b.id == _beanId ? Icon(Icons.check, color: c.accent) : null,
                 onTap: () => Navigator.pop(ctx, b.id),
@@ -382,7 +382,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
               ? Container(width: 48, height: 48, color: c.soft, child: Icon(Icons.local_mall_outlined, color: c.muted))
               : Image.asset('assets/images/bean_placeholder.jpg', width: 48, height: 48, fit: BoxFit.cover, cacheWidth: 150),
         ),
-        title: Text(bean == null ? 'No bean' : (bean.name ?? bean.brand), style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(bean == null ? 'No bean' : bean.title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
           bean == null
               ? 'Pick one to file this brew under it'
