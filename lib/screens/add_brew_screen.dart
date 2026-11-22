@@ -8,16 +8,14 @@ import '../models/bean.dart';
 import '../models/equipment.dart';
 import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
+import '../settings.dart';
 import '../theme.dart';
 
-const _methods = ['Filter', 'Espresso', 'Cold Brew'];
 const _methodPhoto = {
   'Filter': 'assets/images/method_filter.jpg',
   'Espresso': 'assets/images/method_espresso.jpg',
   'Cold Brew': 'assets/images/method_cold.jpg',
 };
-// Usual starting ratio (output per gram of coffee). Only used when the user taps "Use 1:x".
-const _usualRatio = {'Filter': 16.0, 'Espresso': 2.0, 'Cold Brew': 8.0};
 
 class AddBrewScreen extends StatefulWidget {
   final Brew? existingBrew;
@@ -41,7 +39,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   DateTime _date = DateTime.now();
   bool _loading = true;
-  String _method = 'Filter';
+  String _method = AppSettings.instance.defaultMethod; // an existing brew overrides it below
   bool _withMilk = false;
   int? _beanId;
   List<Bean> _beans = [];
@@ -291,9 +289,9 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                 if (_isNew) ..._tip(c),
                 _label(c, 'Method'),
                 Row(children: [
-                  for (final m in _methods) ...[
+                  for (final m in brewMethods) ...[
                     Expanded(child: _methodTile(c, m)),
-                    if (m != _methods.last) const SizedBox(width: 8),
+                    if (m != brewMethods.last) const SizedBox(width: 8),
                   ],
                 ]),
                 const SizedBox(height: 10),
@@ -509,7 +507,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   // Shows the ratio of what was entered; offers the usual ratio but never changes numbers by itself.
   Widget _ratioLine(PantryColors c) {
-    final coffee = _num(_coffee), out = _num(_out), usual = _usualRatio[_method]!;
+    final coffee = _num(_coffee), out = _num(_out), usual = AppSettings.instance.ratio(_method); // set in Settings; only offered, never applied
     final ratio = (coffee != null && coffee > 0 && out != null) ? out / coffee : null;
     return Row(
       children: [
