@@ -153,8 +153,10 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   Future<void> _pickBean() async {
     final c = context.pantry;
+    // Only bags you still have. A finished bag shows only when this brew already belongs to it
+    // (editing an old brew), so opening the list doesn't lose it.
     final shelf = _beans.where((b) => b.isFinished == 0).toList();
-    final finished = _beans.where((b) => b.isFinished == 1).toList();
+    final finished = _beans.where((b) => b.isFinished == 1 && b.id == _beanId).toList();
     // -1 means "no bean"; null means the sheet was dismissed.
     final picked = await showModalBottomSheet<int>(
       context: context,
