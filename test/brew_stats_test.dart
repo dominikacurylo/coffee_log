@@ -122,6 +122,14 @@ void main() {
     expect(milkOnly.split, isNull);
   });
 
+  test('roast warning only for espresso roast as filter and filter roast as espresso', () {
+    expect(roastWarning('Espresso', 'Filter'), contains('espresso roast'));
+    expect(roastWarning('Filter', 'Espresso'), contains('filter roast'));
+    expect(roastWarning('Omni', 'Espresso'), isNull);
+    expect(roastWarning('Espresso', 'Cold Brew'), isNull);
+    expect(roastWarning('Unknown', 'Filter'), isNull);
+  });
+
   test('a bag without a coffee name is called by roaster and country', () {
     expect(bag(1).title, 'Kafar · Kenya');
   });

@@ -37,6 +37,18 @@ int? daysSinceRoast(String roastDate, DateTime today) {
   return DateTime(today.year, today.month, today.day).difference(DateTime(d.year, d.month, d.day)).inDays;
 }
 
+// A note when the bag's roast was made for another method. Only a warning: the brew can still be saved.
+// Omni roasts suit everything; cold brew is forgiving, so it never warns.
+String? roastWarning(String roastLevel, String method) {
+  if (roastLevel == 'Espresso' && method == 'Filter') {
+    return 'This bag is an espresso roast. As filter it may taste heavy or bitter. You can still log it.';
+  }
+  if (roastLevel == 'Filter' && method == 'Espresso') {
+    return 'This bag is a filter roast. As espresso it may taste sour and thin. You can still log it.';
+  }
+  return null;
+}
+
 // Rough freshness of roasted beans for brewing.
 String roastStage(int days) => days < 7 ? 'Resting' : (days <= 21 ? 'Peak' : (days <= 35 ? 'Good' : 'Past peak'));
 
