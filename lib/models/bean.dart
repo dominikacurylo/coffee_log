@@ -31,6 +31,13 @@ class Bean {
     this.previousBeanId,
   });
 
+  // How the bag is called everywhere. Speciality bags are mostly known by roaster and origin,
+  // so that is the name unless a coffee name was typed in.
+  String get title => (name ?? '').trim().isEmpty ? '$brand · $country' : name!;
+
+  // "Espresso roast", or null when the roast wasn't set.
+  String? get roastLabel => roastLevel.isEmpty || roastLevel == 'Unknown' ? null : '$roastLevel roast';
+
   Bean withFinished(bool finished) => _copy(
         isFinished: finished ? 1 : 0,
         finishedAt: finished ? DateTime.now().toIso8601String() : null,

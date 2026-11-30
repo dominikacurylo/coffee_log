@@ -37,6 +37,18 @@ int? daysSinceRoast(String roastDate, DateTime today) {
   return DateTime(today.year, today.month, today.day).difference(DateTime(d.year, d.month, d.day)).inDays;
 }
 
+// A note when the bag's roast was made for another method. Only a warning: the brew can still be saved.
+// Omni roasts suit everything; cold brew is forgiving, so it never warns.
+String? roastWarning(String roastLevel, String method) {
+  if (roastLevel == 'Espresso' && method == 'Filter') {
+    return 'This bag is an espresso roast. As filter it may taste heavy or bitter. You can still log it.';
+  }
+  if (roastLevel == 'Filter' && method == 'Espresso') {
+    return 'This bag is a filter roast. As espresso it may taste sour and thin. You can still log it.';
+  }
+  return null;
+}
+
 // Rough freshness of roasted beans for brewing.
 String roastStage(int days) => days < 7 ? 'Resting' : (days <= 21 ? 'Peak' : (days <= 35 ? 'Good' : 'Past peak'));
 
@@ -84,8 +96,34 @@ class BeanStats {
   final int? bestScore;
 }
 
-BeanStats beanStats(int? beanId, List<Brew> brews, List<TasteRating> ratings) =>
-    _stats(brews.where((b) => b.beanId == beanId).toList(), ratings);
+// [milk] null = all brews of the bean; true / false = only milk drinks / only black coffee.
+BeanStats beanStats(int? beanId, List<Brew> brews, List<TasteRating> ratings, {bool? milk}) =>
+    _stats(brews.where((b) => b.beanId == beanId && (milk == null || (b.withMilk == 1) == milk)).toList(), ratings);
+
+// A bag's numbers with black coffee and milk drinks kept apart: a cappuccino and an espresso are
+// different cups. [main] is black coffee, unless only milk drinks are rated (or brewed).
+class BagStats {
+  const BagStats(this.main, this.other, this.mainIsMilk);
+  final BeanStats main, other;
+  final bool mainIsMilk;
+
+  int get total => main.brewCount + other.brewCount;
+  String get avgLabel => mainIsMilk ? 'avg with milk' : (other.brewCount > 0 ? 'avg black' : 'avg rating');
+
+  // "3 black · 2 with milk · with milk avg 75", or null when the bag only has one kind.
+  String? get split {
+    if (main.brewCount == 0 || other.brewCount == 0) return null;
+    final black = mainIsMilk ? other : main, milk = mainIsMilk ? main : other;
+    final otherAvg = other.avgScore == null ? '' : ' · ${mainIsMilk ? 'black' : 'with milk'} avg ${other.avgScore!.toStringAsFixed(0)}';
+    return '${black.brewCount} black · ${milk.brewCount} with milk$otherAvg';
+  }
+}
+
+BagStats bagStats(int? beanId, List<Brew> brews, List<TasteRating> ratings) {
+  final black = beanStats(beanId, brews, ratings, milk: false), milk = beanStats(beanId, brews, ratings, milk: true);
+  final useMilk = black.best == null && (milk.best != null || black.brewCount == 0);
+  return useMilk ? BagStats(milk, black, true) : BagStats(black, milk, false);
+}
 
 // Ids of the earlier bags of the same coffee, newest first (the bag itself is not included).
 // Follows previousBeanId; stops at a deleted bag or a loop.

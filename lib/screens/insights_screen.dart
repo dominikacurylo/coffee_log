@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import '../brew_stats.dart';
 import '../database/database_helper.dart';
 import '../insights.dart';
@@ -52,11 +53,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   Bean? _bean(int? id) => _beans.where((b) => b.id == id).firstOrNull;
-  // Adds the country when two beans share a name (e.g. two "Kafar" bags), so rows stay tellable apart.
+  // Adds the roast date when two bags share a name (e.g. a coffee bought twice), so rows stay tellable apart.
   String _beanName(Bean b) {
-    final name = b.name ?? b.brand;
-    final twins = _beans.where((x) => (x.name ?? x.brand) == name).length;
-    return twins > 1 ? '$name · ${b.country}' : name;
+    final twins = _beans.where((x) => x.title == b.title).length;
+    final roasted = DateTime.tryParse(b.roastDate);
+    return twins > 1 && roasted != null ? '${b.title} · ${DateFormat('d MMM').format(roasted)}' : b.title;
   }
 
   @override

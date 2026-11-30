@@ -60,7 +60,7 @@ class _MainNavigationState extends State<MainNavigation> with SingleTickerProvid
       PantryScreen(key: ValueKey('pantry$_reload'), onOpen: _open),
       BrewsScreen(key: ValueKey('brews$_reload'), onOpen: _open),
       InsightsScreen(key: ValueKey('insights$_reload'), onOpen: _open),
-      const ToolsScreen(),
+      ToolsScreen(onOpen: _open),
     ];
 
     // Label, icon, action, and offset from the + button (arc above it).

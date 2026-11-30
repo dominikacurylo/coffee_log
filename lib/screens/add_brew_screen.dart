@@ -153,8 +153,10 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
 
   Future<void> _pickBean() async {
     final c = context.pantry;
+    // Only bags you still have. A finished bag shows only when this brew already belongs to it
+    // (editing an old brew), so opening the list doesn't lose it.
     final shelf = _beans.where((b) => b.isFinished == 0).toList();
-    final finished = _beans.where((b) => b.isFinished == 1).toList();
+    final finished = _beans.where((b) => b.isFinished == 1 && b.id == _beanId).toList();
     // -1 means "no bean"; null means the sheet was dismissed.
     final picked = await showModalBottomSheet<int>(
       context: context,
@@ -167,8 +169,12 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
             for (final b in [...shelf, ...finished])
               ListTile(
                 leading: const CircleAvatar(backgroundImage: AssetImage('assets/images/bean_placeholder.jpg')),
-                title: Text(b.name ?? b.brand),
-                subtitle: Text(b.isFinished == 1 ? '${b.country} · finished bag' : b.country),
+                title: Text(b.title),
+                subtitle: Text([
+                  ?b.roastLabel,
+                  'roasted ${_shortDate(b.roastDate)}',
+                  if (b.isFinished == 1) 'finished bag',
+                ].join(' · ')),
                 trailing: b.id == _beanId ? Icon(Icons.check, color: c.accent) : null,
                 onTap: () => Navigator.pop(ctx, b.id),
               ),
@@ -294,6 +300,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
                     if (m != brewMethods.last) const SizedBox(width: 8),
                   ],
                 ]),
+                ..._roastWarning(c),
                 const SizedBox(height: 10),
                 _card(
                   c,
@@ -382,16 +389,44 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
               ? Container(width: 48, height: 48, color: c.soft, child: Icon(Icons.local_mall_outlined, color: c.muted))
               : Image.asset('assets/images/bean_placeholder.jpg', width: 48, height: 48, fit: BoxFit.cover, cacheWidth: 150),
         ),
-        title: Text(bean == null ? 'No bean' : (bean.name ?? bean.brand), style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(bean == null ? 'No bean' : bean.title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
           bean == null
               ? 'Pick one to file this brew under it'
-              : (days != null && days >= 0 ? 'Roasted $days ${days == 1 ? 'day' : 'days'} ago · ${roastStage(days)}' : bean.country),
+              : [
+                  ?bean.roastLabel,
+                  if (days != null && days >= 0) 'roasted $days ${days == 1 ? 'day' : 'days'} ago · ${roastStage(days)}',
+                ].join(' · '),
         ),
         trailing: TextButton(onPressed: _pickBean, child: const Text('Change')),
         onTap: _pickBean,
       ),
     );
+  }
+
+  static String _shortDate(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? '?' : DateFormat('d MMM').format(d);
+  }
+
+  // Red note under the methods when the bag's roast is meant for another method.
+  List<Widget> _roastWarning(PantryColors c) {
+    final bean = _beans.where((b) => b.id == _beanId).firstOrNull;
+    final warning = bean == null ? null : roastWarning(bean.roastLevel, _method);
+    if (warning == null) return const [];
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Icon(Icons.warning_amber_rounded, color: scheme.onErrorContainer, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(warning, style: TextStyle(color: scheme.onErrorContainer, fontSize: 12.5))),
+        ]),
+      ),
+    ];
   }
 
   IconData _equipmentIcon(String type) => switch (type) {
@@ -445,8 +480,11 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
       label: m,
       child: GestureDetector(
         onTap: () => setState(() {
+          final wasCold = _cold;
           _method = m;
           if (_timer != null) _toggleTimer(); // a running timer doesn't belong to the new method
+          // Cold brew time is in hours, the others in m:ss: "3:00" can't carry over, so start empty.
+          if (wasCold != _cold) _time.clear();
         }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
