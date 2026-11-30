@@ -24,6 +24,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   static double? _ratio; // null = the usual ratio from Settings
   static String _coffeeText = '', _outText = '';
   static bool _outTyped = false; // which amount the user typed last; the other one follows
+  static int _steepHours = 12; // cold brew steeps for hours, so it gets a number instead of a stopwatch
 
   late final _coffee = TextEditingController(text: _coffeeText);
   late final _out = TextEditingController(text: _outText);
@@ -32,6 +33,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   String get method => _method ?? AppSettings.instance.defaultMethod;
   double get ratio => _ratio ?? AppSettings.instance.ratio(method);
   bool get _espresso => method == 'Espresso';
+  bool get _cold => method == 'Cold Brew';
 
   @override
   void initState() {
@@ -114,7 +116,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   void _log() {
     _watch.stop();
     _tick?.cancel();
-    final seconds = _watch.elapsed.inSeconds;
+    final seconds = _cold ? _steepHours * 3600 : _watch.elapsed.inSeconds;
     final coffee = _parse(_coffee.text), out = _parse(_out.text);
     widget.onOpen(AddBrewScreen(
       // Grind and bean are still to fill in; everything measured here is carried over.
@@ -139,13 +141,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final step = _espresso ? 0.25 : 0.5;
     final outLabel = _espresso ? 'Drink weight' : 'Water';
 
+    // Top to bottom in the order you brew: pick the method, weigh, brew, log.
     return SafeArea(
       bottom: false,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           Text('Tools', style: Theme.of(context).textTheme.headlineLarge),
-          const SizedBox(height: 10),
+          _step(c, 1, 'Method'),
           Wrap(
             spacing: 8,
             children: [
@@ -160,36 +163,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
             ],
           ),
-          _label(c, 'Brew timer'),
-          _card(
-            c,
-            Column(children: [
-              Text(
-                _clock(_watch.elapsed),
-                style: TextStyle(
-                  fontSize: 64,
-                  fontWeight: FontWeight.w700,
-                  color: c.ink,
-                  fontFeatures: const [FontFeature.tabularFigures()], // digits don't jump as they change
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton(onPressed: _watch.elapsed == Duration.zero ? null : _reset, child: const Text('Reset')),
-                  const SizedBox(width: 12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
-                    onPressed: _startStop,
-                    icon: Icon(_watch.isRunning ? Icons.pause : Icons.play_arrow),
-                    label: Text(_watch.isRunning ? 'Pause' : (_watch.elapsed == Duration.zero ? 'Start' : 'Resume')),
-                  ),
-                ],
-              ),
-            ]),
-          ),
-          _hint(c, 'Keeps running while you look at other tabs.'),
-          _label(c, 'Ratio calculator'),
+          _step(c, 2, 'Recipe', hint: 'Type either amount and the other follows.'),
           _card(
             c,
             Column(children: [
@@ -215,17 +189,83 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ]),
             ]),
           ),
-          _hint(c, 'Type either amount and the other follows. The ratio starts at your usual one from Settings.'),
-          const SizedBox(height: 20),
+          if (_cold) ...[
+            _step(c, 3, 'Steep', hint: 'Cold brew sits for hours, so set how long instead of timing it.'),
+            _card(
+              c,
+              Row(children: [
+                const Expanded(child: Text('Steep time', style: TextStyle(fontWeight: FontWeight.w700))),
+                Text('$_steepHours h', style: TextStyle(color: c.accent, fontWeight: FontWeight.w700, fontSize: 18)),
+                IconButton(
+                  tooltip: 'One hour less',
+                  icon: const Icon(Icons.remove),
+                  onPressed: _steepHours > 1 ? () => setState(() => _steepHours--) : null,
+                ),
+                IconButton(
+                  tooltip: 'One hour more',
+                  icon: const Icon(Icons.add),
+                  onPressed: _steepHours < 48 ? () => setState(() => _steepHours++) : null,
+                ),
+              ]),
+            ),
+          ] else ...[
+            _step(c, 3, 'Brew', hint: 'Keeps running while you look at other tabs.'),
+            _card(
+              c,
+              Column(children: [
+                Text(
+                  _clock(_watch.elapsed),
+                  style: TextStyle(
+                    fontSize: 64,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()], // digits don't jump as they change
+                  ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton(onPressed: _watch.elapsed == Duration.zero ? null : _reset, child: const Text('Reset')),
+                    const SizedBox(width: 12),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent),
+                      onPressed: _startStop,
+                      icon: Icon(_watch.isRunning ? Icons.pause : Icons.play_arrow),
+                      label: Text(_watch.isRunning ? 'Pause' : (_watch.elapsed == Duration.zero ? 'Start' : 'Resume')),
+                    ),
+                  ],
+                ),
+              ]),
+            ),
+          ],
+          _step(c, 4, 'Log it', hint: 'Opens the brew form with all of the above. You add the bean and grind.'),
           ElevatedButton.icon(
             onPressed: _log,
             icon: const Icon(Icons.local_cafe_outlined),
-            label: const Text('Log a brew with these'),
+            label: const Text('Log this brew'),
           ),
         ],
       ),
     );
   }
+
+  // "2  RECIPE" with a numbered circle, and an optional one-line hint under it.
+  Widget _step(PantryColors c, int n, String title, {String? hint}) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 11,
+            backgroundColor: c.soft,
+            child: Text('$n', style: TextStyle(color: c.accent, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 8),
+          Text(title.toUpperCase(), style: TextStyle(color: c.ink, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+          if (hint != null) ...[
+            const SizedBox(width: 8),
+            Expanded(child: Text(hint, style: TextStyle(color: c.muted, fontSize: 11.5))),
+          ],
+        ]),
+      );
 
   Widget _amount(TextEditingController ctrl, String label, {required bool typedOut}) => TextField(
         controller: ctrl,
@@ -237,14 +277,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
           _follow();
         }),
       );
-
-  Widget _label(PantryColors c, String text) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: Text(text.toUpperCase(), style: TextStyle(color: c.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
-      );
-
-  Widget _hint(PantryColors c, String text) =>
-      Padding(padding: const EdgeInsets.only(top: 6), child: Text(text, style: TextStyle(color: c.muted, fontSize: 12)));
 
   Widget _card(PantryColors c, Widget child) => Container(
         width: double.infinity,
