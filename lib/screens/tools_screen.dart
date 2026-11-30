@@ -51,7 +51,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
 
   // ---------- timer ----------
 
-  void _startTicking() => _tick = Timer.periodic(const Duration(milliseconds: 200), (_) => setState(() {}));
+  // Redraws the clock while it runs. A running timer stays running when hidden (cold brew), just not redrawn.
+  void _startTicking() {
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (!_cold) setState(() {});
+    });
+  }
 
   void _startStop() => setState(() {
         if (_watch.isRunning) {
