@@ -350,7 +350,7 @@ class _BeanScreenState extends State<BeanScreen> {
 
   Future<void> _changePhoto() async {
     final b = _bean!;
-    final choice = await askForPhoto(context, hasPhoto: b.photo != null);
+    final choice = await askForPhoto(context, current: b.photo);
     if (choice == null) return;
     final next = switch (choice) { NewPhoto(:final name) => name, RemovePhoto() => null };
     await DatabaseHelper.instance.updateBean(b.withPhoto(next));

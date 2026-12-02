@@ -1,8 +1,13 @@
 import 'dart:io';
+import 'dart:ui' show Color;
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'models/bean.dart';
+
+// Colours for the crop screen, so it matches the app's light or dark theme.
+typedef CropLook = ({Color bar, Color onBar, Color accent, bool light});
 
 // Bag photos live in the app's own folder (bag_photos/). The database keeps only the file name,
 // so the folder can move (new phone, backup) without breaking the links.
@@ -19,14 +24,50 @@ class BagPhotos {
   // The file for a saved name, or null when there is no photo (or storage isn't ready).
   static File? file(String? name) => name == null || name.isEmpty || _dir == null ? null : File(p.join(_dir!, name));
 
-  // Opens the camera or the gallery and copies the picture into app storage. Returns the new file
-  // name, or null when cancelled. Throws if the camera/gallery can't be opened.
-  static Future<String?> pick(ImageSource source) async {
-    final picked = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 85);
-    if (picked == null || _dir == null) return null;
-    final ext = p.extension(picked.path).isEmpty ? '.jpg' : p.extension(picked.path);
-    final name = 'bag_${DateTime.now().microsecondsSinceEpoch}$ext';
-    await File(picked.path).copy(p.join(_dir!, name));
+  // Opens the camera or the gallery, then the crop screen, and saves the result in app storage.
+  // Returns the new file name, or null when cancelled at either step. Throws if the camera,
+  // gallery or crop screen can't be opened.
+  static Future<String?> pick(ImageSource source, CropLook look) async {
+    final picked = await ImagePicker().pickImage(source: source, maxWidth: 2400, imageQuality: 92);
+    if (picked == null) return null;
+    return _crop(picked.path, look);
+  }
+
+  // Crops a saved photo again ("Adjust photo"). The old file is left for the caller to clean up.
+  static Future<String?> adjust(String name, CropLook look) async {
+    final f = file(name);
+    if (f == null || !await f.exists()) return null;
+    return _crop(f.path, look);
+  }
+
+  // Bags are tall, so the frame is a fixed 4:5 portrait: every bag fills the shelf the same way.
+  static Future<String?> _crop(String path, CropLook look) async {
+    if (_dir == null) return null;
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: path,
+      aspectRatio: const CropAspectRatio(ratioX: 4, ratioY: 5),
+      maxWidth: 1600,
+      maxHeight: 2000,
+      compressQuality: 85,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Centre the bag',
+          toolbarColor: look.bar,
+          statusBarLight: look.light,
+          toolbarWidgetColor: look.onBar,
+          backgroundColor: look.bar,
+          activeControlsWidgetColor: look.accent,
+          lockAspectRatio: true,
+          hideBottomControls: false, // keeps rotate and zoom
+        ),
+      ],
+    );
+    if (cropped == null) return null;
+    final name = 'bag_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await File(cropped.path).copy(p.join(_dir!, name));
+    try {
+      await File(cropped.path).delete(); // the cropper's copy sits in the cache folder
+    } catch (_) {}
     return name;
   }
 

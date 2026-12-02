@@ -37,9 +37,12 @@ class NewPhoto extends PhotoChoice {
 
 class RemovePhoto extends PhotoChoice {}
 
-// "Take photo / Choose from gallery / Remove photo". Null when dismissed or cancelled.
-Future<PhotoChoice?> askForPhoto(BuildContext context, {required bool hasPhoto}) async {
+// "Take photo / Choose from gallery / Adjust photo / Remove photo". [current] is the bag's photo
+// now, if any. Null when dismissed or cancelled.
+Future<PhotoChoice?> askForPhoto(BuildContext context, {required String? current}) async {
   final c = context.pantry;
+  final hasPhoto = current != null;
+  final look = (bar: c.bg, onBar: c.ink, accent: c.accent, light: Theme.of(context).brightness == Brightness.light);
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -57,6 +60,13 @@ Future<PhotoChoice?> askForPhoto(BuildContext context, {required bool hasPhoto})
         ),
         if (hasPhoto)
           ListTile(
+            leading: Icon(Icons.crop, color: c.accent),
+            title: const Text('Adjust photo'),
+            subtitle: const Text('Crop, centre or rotate'),
+            onTap: () => Navigator.pop(ctx, 'adjust'),
+          ),
+        if (hasPhoto)
+          ListTile(
             leading: Icon(Icons.hide_image_outlined, color: c.muted),
             title: const Text('Remove photo'),
             onTap: () => Navigator.pop(ctx, 'remove'),
@@ -67,13 +77,14 @@ Future<PhotoChoice?> askForPhoto(BuildContext context, {required bool hasPhoto})
   if (action == null) return null;
   if (action == 'remove') return RemovePhoto();
   try {
-    final name = await BagPhotos.pick(action == 'camera' ? ImageSource.camera : ImageSource.gallery);
+    final name = action == 'adjust'
+        ? await BagPhotos.adjust(current!, look)
+        : await BagPhotos.pick(action == 'camera' ? ImageSource.camera : ImageSource.gallery, look);
     return name == null ? null : NewPhoto(name);
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(action == 'camera' ? "Couldn't open the camera" : "Couldn't open the gallery"),
-      ));
+      final what = switch (action) { 'camera' => 'the camera', 'gallery' => 'the gallery', _ => 'the photo editor' };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't open $what")));
     }
     return null;
   }

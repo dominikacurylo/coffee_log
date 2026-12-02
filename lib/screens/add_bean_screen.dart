@@ -76,7 +76,7 @@ class _AddBeanScreenState extends State<AddBeanScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final choice = await askForPhoto(context, hasPhoto: _photo != null);
+    final choice = await askForPhoto(context, current: _photo);
     if (choice == null || !mounted) return;
     setState(() => _photo = switch (choice) { NewPhoto(:final name) => name, RemovePhoto() => null });
     if (choice is NewPhoto) _taken.add(choice.name);
