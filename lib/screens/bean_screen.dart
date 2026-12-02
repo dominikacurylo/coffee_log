@@ -8,6 +8,8 @@ import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../theme.dart';
+import '../bag_photos.dart';
+import '../widgets/bag_photo.dart';
 import '../widgets/best_recipe.dart';
 import '../widgets/buy_again.dart';
 import '../widgets/next_brew_card.dart';
@@ -323,10 +325,7 @@ class _BeanScreenState extends State<BeanScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (b.isFinished == 1)
-            ColorFiltered(colorFilter: greyscale, child: Image.asset('assets/images/bean_placeholder.jpg', fit: BoxFit.cover, cacheWidth: 800))
-          else
-            Image.asset('assets/images/bean_placeholder.jpg', fit: BoxFit.cover, cacheWidth: 800),
+          BagImage(b.photo, cacheWidth: 900, grey: b.isFinished == 1),
           // Darker at the top for the buttons, fading into the page at the bottom.
           DecoratedBox(
             decoration: BoxDecoration(
@@ -338,9 +337,25 @@ class _BeanScreenState extends State<BeanScreen> {
               ),
             ),
           ),
+          Positioned(
+            right: 12,
+            bottom: 34,
+            child: _roundButton(c, b.photo == null ? Icons.add_a_photo_outlined : Icons.photo_camera_outlined,
+                b.photo == null ? 'Add a photo of the bag' : 'Change photo', _changePhoto),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _changePhoto() async {
+    final b = _bean!;
+    final choice = await askForPhoto(context, current: b.photo);
+    if (choice == null) return;
+    final next = switch (choice) { NewPhoto(:final name) => name, RemovePhoto() => null };
+    await DatabaseHelper.instance.updateBean(b.withPhoto(next));
+    await BagPhotos.deleteIfUnused(b.photo, await DatabaseHelper.instance.getBeans());
+    if (mounted) _load();
   }
 
   // Replaces the freshness bar on a finished bag: when it was roasted and when it ran out.

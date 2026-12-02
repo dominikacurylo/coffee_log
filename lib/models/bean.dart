@@ -13,6 +13,7 @@ class Bean {
   final int isFinished; // 1 when the bag is empty; it moves to the Finished shelf
   final String? finishedAt; // when it was marked finished (null for bags finished before this was saved)
   final int? previousBeanId; // the earlier bag of the same coffee, when this one was "bought again"
+  final String? photo; // file name in the app's bag_photos folder (see BagPhotos); null = placeholder
 
   Bean ({
     this.id,
@@ -29,6 +30,7 @@ class Bean {
     this.isFinished = 0,
     this.finishedAt,
     this.previousBeanId,
+    this.photo,
   });
 
   // How the bag is called everywhere. Speciality bags are mostly known by roaster and origin,
@@ -42,12 +44,18 @@ class Bean {
         isFinished: finished ? 1 : 0,
         finishedAt: finished ? DateTime.now().toIso8601String() : null,
         previousBeanId: previousBeanId,
+        photo: photo,
       );
 
   // Links this bag to an earlier bag of the same coffee, or unlinks it (null).
-  Bean withPrevious(int? previous) => _copy(isFinished: isFinished, finishedAt: finishedAt, previousBeanId: previous);
+  Bean withPrevious(int? previous) =>
+      _copy(isFinished: isFinished, finishedAt: finishedAt, previousBeanId: previous, photo: photo);
 
-  Bean _copy({required int isFinished, String? finishedAt, int? previousBeanId}) => Bean(
+  // Sets or removes (null) the bag's photo.
+  Bean withPhoto(String? name) =>
+      _copy(isFinished: isFinished, finishedAt: finishedAt, previousBeanId: previousBeanId, photo: name);
+
+  Bean _copy({required int isFinished, required String? finishedAt, required int? previousBeanId, required String? photo}) => Bean(
         id: id,
         brand: brand,
         name: name,
@@ -62,6 +70,7 @@ class Bean {
         isFinished: isFinished,
         finishedAt: finishedAt,
         previousBeanId: previousBeanId,
+        photo: photo,
       );
 
   // A fresh bag of the same coffee: same details, new roast date, no brews, linked to this bag.
@@ -77,6 +86,7 @@ class Bean {
         isBlend: isBlend,
         notes: notes,
         previousBeanId: id,
+        photo: photo, // usually the same bag design; change it on the new bag if not
       );
 
 Map<String, dynamic> toMap(){
@@ -95,6 +105,7 @@ Map<String, dynamic> toMap(){
     'isFinished' : isFinished,
     'finishedAt' : finishedAt,
     'previousBeanId' : previousBeanId,
+    'photo' : photo,
     };
 }
 factory Bean.fromMap(Map<String, dynamic> map) {
@@ -113,6 +124,7 @@ factory Bean.fromMap(Map<String, dynamic> map) {
     isFinished: (map['isFinished'] as int?) ?? 0,
     finishedAt: map['finishedAt'] as String?,
     previousBeanId: map['previousBeanId'] as int?,
+    photo: map['photo'] as String?,
   );
 }
 }
