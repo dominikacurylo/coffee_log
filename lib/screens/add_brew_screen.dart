@@ -10,6 +10,7 @@ import '../models/taste_rating.dart';
 import '../database/database_helper.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../widgets/bag_photo.dart';
 
 const _methodPhoto = {
   'Filter': 'assets/images/method_filter.jpg',
@@ -168,7 +169,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
           children: [
             for (final b in [...shelf, ...finished])
               ListTile(
-                leading: const CircleAvatar(backgroundImage: AssetImage('assets/images/bean_placeholder.jpg')),
+                leading: ClipOval(child: BagImage(b.photo, width: 40, height: 40, cacheWidth: 120)),
                 title: Text(b.title),
                 subtitle: Text([
                   ?b.roastLabel,
@@ -387,7 +388,7 @@ class _AddBrewScreenState extends State<AddBrewScreen> {
           borderRadius: BorderRadius.circular(10),
           child: bean == null
               ? Container(width: 48, height: 48, color: c.soft, child: Icon(Icons.local_mall_outlined, color: c.muted))
-              : Image.asset('assets/images/bean_placeholder.jpg', width: 48, height: 48, fit: BoxFit.cover, cacheWidth: 150),
+              : BagImage(bean.photo, width: 48, height: 48, cacheWidth: 150),
         ),
         title: Text(bean == null ? 'No bean' : bean.title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(

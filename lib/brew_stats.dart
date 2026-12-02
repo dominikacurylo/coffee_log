@@ -121,7 +121,8 @@ class BagStats {
 
 BagStats bagStats(int? beanId, List<Brew> brews, List<TasteRating> ratings) {
   final black = beanStats(beanId, brews, ratings, milk: false), milk = beanStats(beanId, brews, ratings, milk: true);
-  final useMilk = black.best == null && (milk.best != null || black.brewCount == 0);
+  // Milk drinks lead only when they are all there is to show (a bag with no brews stays "avg rating").
+  final useMilk = black.best == null && (milk.best != null || (black.brewCount == 0 && milk.brewCount > 0));
   return useMilk ? BagStats(milk, black, true) : BagStats(black, milk, false);
 }
 

@@ -8,6 +8,7 @@ import '../models/bean.dart';
 import '../models/brew.dart';
 import '../models/taste_rating.dart';
 import '../theme.dart';
+import '../widgets/bag_photo.dart';
 import '../widgets/best_recipe.dart';
 import '../widgets/buy_again.dart';
 import '../widgets/next_brew_card.dart';
@@ -228,7 +229,6 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   Widget _bag(Bean b) {
-    final photo = Image.asset('assets/images/bean_placeholder.jpg', fit: BoxFit.cover, cacheWidth: 300);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 14),
       child: DecoratedBox(
@@ -241,7 +241,7 @@ class _PantryScreenState extends State<PantryScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              b.isFinished == 1 ? ColorFiltered(colorFilter: greyscale, child: photo) : photo,
+              BagImage(b.photo, cacheWidth: 300, grey: b.isFinished == 1),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

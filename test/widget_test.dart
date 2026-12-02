@@ -46,6 +46,14 @@ void main() {
     expect(copy.flavorTaste, 'berry');
   });
 
+  test('photo survives toMap/fromMap and carries over to the next bag', () {
+    final b = Bean(id: 1, brand: 'Kafar', country: 'Kenya', roastLevel: 'Filter', roastDate: '2026-11-01', isBlend: 0, photo: 'bag_1.jpg');
+    expect(Bean.fromMap(b.toMap()).photo, 'bag_1.jpg');
+    expect(b.nextBag(DateTime(2026, 12, 1)).photo, 'bag_1.jpg');
+    expect(b.withFinished(true).photo, 'bag_1.jpg');
+    expect(b.withPhoto(null).photo, isNull);
+  });
+
   test('a rating row with no score reads as 0 instead of crashing', () {
     expect(TasteRating.fromMap({'brewId': 1, 'overallScore': null}).overallScore, 0);
   });

@@ -120,6 +120,8 @@ void main() {
     expect(milkOnly.mainIsMilk, isTrue);
     expect(milkOnly.avgLabel, 'avg with milk');
     expect(milkOnly.split, isNull);
+    // A bag with no brews at all is not "with milk".
+    expect(bagStats(99, mixed, r).avgLabel, 'avg rating');
   });
 
   test('roast warning only for espresso roast as filter and filter roast as espresso', () {

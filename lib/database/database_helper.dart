@@ -21,7 +21,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 6,
+    version: 7,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -74,6 +74,10 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
     await db.execute('ALTER TABLE Bean ADD COLUMN finishedAt TEXT');
     await db.execute('ALTER TABLE Bean ADD COLUMN previousBeanId INTEGER');
   }
+  // v6 -> v7: a photo per bag (file name only; the file sits in the app's bag_photos folder).
+  if (oldVersion < 7) {
+    await db.execute('ALTER TABLE Bean ADD COLUMN photo TEXT');
+  }
 }
 Future<void> _createTables(Database db, int version) async {
   await db.execute('''
@@ -91,7 +95,8 @@ isBlend INTEGER NOT NULL,
 notes TEXT,
 isFinished INTEGER NOT NULL DEFAULT 0,
 finishedAt TEXT,
-previousBeanId INTEGER
+previousBeanId INTEGER,
+photo TEXT
 )
 ''');
 
