@@ -2,7 +2,7 @@
     <!-- Needed so google_fonts can download the fonts on first launch in release builds -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="coffee_log"
+        android:label="CoffeeLog"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true">

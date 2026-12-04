@@ -56,6 +56,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -102,3 +103,14 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon. After changing the images in assets/icon, regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  # Without the text (reads better at icon size). For the version with "CoffeeLog" written on it,
+  # use icon.png and icon_foreground.png instead.
+  image_path: "assets/icon/icon_notext.png"
+  adaptive_icon_background: "#3B1C0D"
+  adaptive_icon_foreground: "assets/icon/icon_notext_foreground.png"
+  min_sdk_android: 21
