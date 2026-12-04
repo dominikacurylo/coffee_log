@@ -57,8 +57,20 @@ void main() {
   });
 
   test('"grind finer" goes up when the grinder counts the other way (Settings)', () {
-    final s = suggestNext([1], 'Espresso', [brew(1, '7.4')], [rate(1, 80, 'Grind finer')], higherIsFiner: true)!;
+    final s = suggestNext([1], 'Espresso', [brew(1, '7.4')], [rate(1, 80, 'Grind finer')], higherIsFiner: (_) => true)!;
     expect(s.recipe.grindSetting, '7.5');
+  });
+
+  test('each brew follows its own grinder: the direction is asked for the brew being adjusted', () {
+    final brews = [brew(1, '7.4', day: 1), brew(2, '20', day: 2)];
+    final asked = <int?>[];
+    final s = suggestNext([1], 'Espresso', brews, [rate(1, 80), rate(2, 80, 'Grind finer')], higherIsFiner: (b) {
+      asked.add(b.id);
+      return b.id == 2; // brew 2 was made on a grinder that counts up
+    })!;
+    expect(asked, [2]);
+    expect(s.recipe.grindSetting, isNot('20'));
+    expect(double.parse(s.recipe.grindSetting), greaterThan(20));
   });
 
   test('a milk drink is never compared with a black coffee score', () {

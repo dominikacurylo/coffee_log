@@ -5,7 +5,7 @@ import '../models/brew.dart';
 import '../models/equipment.dart';
 import '../models/taste_rating.dart';
 
-const dbVersion = 7; // bump with every migration in _upgradeTables; backups store it
+const dbVersion = 8; // bump with every migration in _upgradeTables; backups store it
 
 class DatabaseHelper{
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -80,6 +80,10 @@ FOREIGN KEY (beanId) REFERENCES Bean(id)
   if (oldVersion < 7) {
     await db.execute('ALTER TABLE Bean ADD COLUMN photo TEXT');
   }
+  // v7 -> v8: each grinder can count its own way (null = the app-wide setting).
+  if (oldVersion < 8) {
+    await db.execute('ALTER TABLE Equipment ADD COLUMN higherIsFiner INTEGER');
+  }
 }
 Future<void> _createTables(Database db, int version) async {
   await db.execute('''
@@ -108,7 +112,8 @@ id INTEGER PRIMARY KEY AUTOINCREMENT,
 type TEXT NOT NULL,
 brand TEXT NOT NULL,
 name TEXT NOT NULL,
-notes TEXT
+notes TEXT,
+higherIsFiner INTEGER
 )
 ''');
 
@@ -313,6 +318,17 @@ Future<Map<int, List<String>>> getEquipmentNamesByBrew() async {
     result.putIfAbsent(r['brewId'] as int, () => []).add('${r['brand']} ${r['name']}');
   }
   return result;
+}
+
+// brewId -> true/false for brews made with a grinder that has its own direction set.
+Future<Map<int, bool>> getGrinderDirectionByBrew() async {
+  Database db = await instance.database;
+  final rows = await db.rawQuery('''
+    SELECT be.brewId, e.higherIsFiner
+    FROM Brew_Equipment be JOIN Equipment e ON e.id = be.equipmentId
+    WHERE e.type = 'Grinder' AND e.higherIsFiner IS NOT NULL
+  ''');
+  return {for (final r in rows) r['brewId'] as int: r['higherIsFiner'] == 1};
 }
 
 // Replaces the brew's equipment list with the given ids.

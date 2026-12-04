@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/equipment.dart';
 import '../database/database_helper.dart';
+import '../settings.dart';
 
 const equipmentTypes = ['Grinder', 'Brewer', 'Kettle', 'Scale', 'Other'];
 
@@ -79,7 +80,11 @@ class _EquipmentScreenState extends State<EquipmentScreen> {
                       ),
                       child: ListTile(
                         title: Text('${item.brand} ${item.name}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text(item.notes == null ? item.type : '${item.type} • ${item.notes}'),
+                        subtitle: Text([
+                          item.type,
+                          if (item.higherIsFiner != null) item.higherIsFiner == 1 ? 'higher = finer' : 'lower = finer',
+                          ?item.notes,
+                        ].join(' • ')),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: 'Delete equipment',
@@ -114,6 +119,10 @@ class _EquipmentDialogState extends State<_EquipmentDialog> {
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _notes = TextEditingController(text: widget.existing?.notes ?? '');
   late String _type = widget.existing?.type ?? equipmentTypes.first;
+  // A grinder's direction; starts from the app-wide setting for a new grinder (or one never set).
+  late bool _higherIsFiner = widget.existing?.higherIsFiner == null
+      ? AppSettings.instance.higherIsFiner
+      : widget.existing!.higherIsFiner == 1;
   bool _tried = false; // show "required" errors only after the first Save tap
 
   @override
@@ -132,7 +141,14 @@ class _EquipmentDialogState extends State<_EquipmentDialog> {
     }
     Navigator.pop(
       context,
-      Equipment(id: widget.existing?.id, type: _type, brand: brand, name: name, notes: notes.isEmpty ? null : notes),
+      Equipment(
+        id: widget.existing?.id,
+        type: _type,
+        brand: brand,
+        name: name,
+        notes: notes.isEmpty ? null : notes,
+        higherIsFiner: _type == 'Grinder' ? (_higherIsFiner ? 1 : 0) : null, // only grinders count clicks
+      ),
     );
   }
 
@@ -166,6 +182,14 @@ class _EquipmentDialogState extends State<_EquipmentDialog> {
             ),
             const SizedBox(height: 10),
             TextField(controller: _notes, decoration: const InputDecoration(labelText: 'Notes')),
+            if (_type == 'Grinder')
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Higher number = finer'),
+                subtitle: Text(_higherIsFiner ? 'Finer: 7.4 → 7.6' : 'Off: lower number = finer (7.4 → 7.2)'),
+                value: _higherIsFiner,
+                onChanged: (v) => setState(() => _higherIsFiner = v),
+              ),
           ],
         ),
       ),

@@ -40,8 +40,10 @@ double grindStep(Iterable<String> settings) {
 
 // [brews] and [ratings] are everything; only brews of [bagIds] (a bag and its earlier bags)
 // made with [method] count. Null when none of them is rated.
-// [higherIsFiner] comes from Settings: which way "finer" moves the grind number.
-Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<TasteRating> ratings, {bool higherIsFiner = false}) {
+// [higherIsFiner] says which way "finer" moves the grind number for a brew: the brew's own grinder
+// if it has a direction set, otherwise the app-wide setting. Default: lower number = finer.
+Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<TasteRating> ratings,
+    {bool Function(Brew brew)? higherIsFiner}) {
   final ratingOf = {for (final r in ratings) if (r.brewId != null) r.brewId!: r};
   final mine = brews.where((b) => bagIds.contains(b.beanId) && b.method == method).toList();
   final rated = mine.where((b) => ratingOf.containsKey(b.id)).toList()
@@ -59,7 +61,7 @@ Suggestion? suggestNext(List<int> bagIds, String method, List<Brew> brews, List<
 
   if (notes.any((n) => [...grindNext, ...timeNext, ...strengthNext, ...tempNext].contains(n))) {
     final changes = <String>[];
-    final step = grindStep(mine.map((b) => b.grindSetting)) * (higherIsFiner ? -1 : 1);
+    final step = grindStep(mine.map((b) => b.grindSetting)) * ((higherIsFiner?.call(latest) ?? false) ? -1 : 1);
     final recipe = _adjust(latest, notes, step, changes);
     return Suggestion(
       recipe: recipe,

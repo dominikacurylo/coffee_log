@@ -32,6 +32,10 @@ class _BeanScreenState extends State<BeanScreen> {
   List<Bean> _beans = [];
   List<Brew> _brews = [];
   List<TasteRating> _ratings = [];
+  Map<int, bool> _grinderDirection = {}; // brewId -> its grinder's own "higher = finer", where set
+
+  // Which way "finer" goes for this brew: its grinder's setting, else the app-wide one.
+  bool _higherIsFiner(Brew b) => _grinderDirection[b.id] ?? AppSettings.instance.higherIsFiner;
   bool _showAll = false;
 
   @override
@@ -44,6 +48,7 @@ class _BeanScreenState extends State<BeanScreen> {
     final beans = await DatabaseHelper.instance.getBeans();
     final brews = await DatabaseHelper.instance.getBrews();
     final ratings = await DatabaseHelper.instance.getTasteRatings();
+    final grinderDirection = await DatabaseHelper.instance.getGrinderDirectionByBrew();
     if (!mounted) return;
     final bean = beans.where((b) => b.id == widget.beanId).firstOrNull;
     if (bean == null) {
@@ -55,6 +60,7 @@ class _BeanScreenState extends State<BeanScreen> {
       _beans = beans;
       _brews = brews;
       _ratings = ratings;
+      _grinderDirection = grinderDirection;
     });
   }
 
@@ -204,7 +210,7 @@ class _BeanScreenState extends State<BeanScreen> {
     final stats = split.main;
     // Suggestions use this bag and the earlier bags of the same coffee, one per method used.
     final chain = [b.id!, ...earlierBagIds(b, _beans)];
-    final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings, higherIsFiner: AppSettings.instance.higherIsFiner)];
+    final next = finished ? <Suggestion>[] : [for (final m in methodsOf(chain, _brews)) ?suggestNext(chain, m, _brews, _ratings, higherIsFiner: _higherIsFiner)];
     final days = daysSinceRoast(b.roastDate, DateTime.now());
 
     final mine = _brews.where((x) => x.beanId == b.id).toList()

@@ -26,6 +26,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
   List<Bean> _beans = [];
   List<Brew> _brews = [];
   List<TasteRating> _ratings = [];
+  Map<int, bool> _grinderDirection = {}; // brewId -> its grinder's own "higher = finer", where set
+
+  // Which way "finer" goes for this brew: its grinder's setting, else the app-wide one.
+  bool _higherIsFiner(Brew b) => _grinderDirection[b.id] ?? AppSettings.instance.higherIsFiner;
   bool _loading = true;
   bool _milk = false; // black coffee or milk drinks; never mixed
   bool _withFinished = false; // finished bags are left out unless switched on
@@ -43,11 +47,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final beans = await DatabaseHelper.instance.getBeans();
     final brews = await DatabaseHelper.instance.getBrews();
     final ratings = await DatabaseHelper.instance.getTasteRatings();
+    final grinderDirection = await DatabaseHelper.instance.getGrinderDirectionByBrew();
     if (!mounted) return;
     setState(() {
       _beans = beans;
       _brews = brews;
       _ratings = ratings;
+      _grinderDirection = grinderDirection;
       _loading = false;
     });
   }
@@ -198,7 +204,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final cards = <Widget>[
       for (final bag in _beans.where((b) => b.isFinished == 0))
         if (suggestNext([bag.id!, ...earlierBagIds(bag, _beans)], method, _brews, _ratings,
-            higherIsFiner: AppSettings.instance.higherIsFiner) case final s?)
+            higherIsFiner: _higherIsFiner) case final s?)
           NextBrewCard(
             suggestion: s,
             title: _beanName(bag),

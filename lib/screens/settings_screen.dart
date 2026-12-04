@@ -31,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
                 onSelectionChanged: (v) => s.themeMode = v.first,
               ),
               _hint(c, 'System follows your phone\'s light/dark setting.'),
-              _label(c, 'Your grinder'),
+              _label(c, 'Grinder (default)'),
               _card(
                 c,
                 RadioGroup<bool>(
@@ -43,7 +43,7 @@ class SettingsScreen extends StatelessWidget {
                   ]),
                 ),
               ),
-              _hint(c, 'Next brew suggestions use this when you note "grind finer" or "coarser".'),
+              _hint(c, 'Used by Next brew suggestions. A grinder in My equipment can count its own way; brews made with it follow that.'),
               _label(c, 'New brews start on'),
               Wrap(
                 spacing: 8,

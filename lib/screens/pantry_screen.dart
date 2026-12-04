@@ -34,6 +34,10 @@ class _PantryScreenState extends State<PantryScreen> {
   List<Bean> _beans = [];
   List<Brew> _brews = [];
   List<TasteRating> _ratings = [];
+  Map<int, bool> _grinderDirection = {}; // brewId -> its grinder's own "higher = finer", where set
+
+  // Which way "finer" goes for this brew: its grinder's setting, else the app-wide one.
+  bool _higherIsFiner(Brew b) => _grinderDirection[b.id] ?? AppSettings.instance.higherIsFiner;
   bool _loading = true;
   bool _finished = false; // which shelf is shown: on the shelf, or finished bags
   int _selected = 0;
@@ -54,11 +58,13 @@ class _PantryScreenState extends State<PantryScreen> {
     final beans = await DatabaseHelper.instance.getBeans();
     final brews = await DatabaseHelper.instance.getBrews();
     final ratings = await DatabaseHelper.instance.getTasteRatings();
+    final grinderDirection = await DatabaseHelper.instance.getGrinderDirectionByBrew();
     if (!mounted) return;
     setState(() {
       _beans = beans;
       _brews = brews;
       _ratings = ratings;
+      _grinderDirection = grinderDirection;
       _loading = false;
     });
   }
@@ -331,7 +337,7 @@ class _PantryScreenState extends State<PantryScreen> {
     // The main button brews the suggestion for the method used last with this coffee.
     final chain = [b.id!, ...earlierBagIds(b, _beans)];
     final methods = finished ? <String>[] : methodsOf(chain, _brews);
-    final next = methods.isEmpty ? null : suggestNext(chain, methods.first, _brews, _ratings, higherIsFiner: AppSettings.instance.higherIsFiner);
+    final next = methods.isEmpty ? null : suggestNext(chain, methods.first, _brews, _ratings, higherIsFiner: _higherIsFiner);
     final last = (_brews.where((x) => x.beanId == b.id).toList()
           ..sort((x, y) => (y.date ?? DateTime(2000)).compareTo(x.date ?? DateTime(2000))))
         .firstOrNull;
