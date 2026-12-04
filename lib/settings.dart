@@ -40,6 +40,25 @@ class AppSettings extends ChangeNotifier {
 
   void setRatio(String method, double v) => _set(() => _prefs.setDouble('ratio_$method', v));
 
+  // For backups: every setting the user changed, by its saved key.
+  Map<String, Object?> toJson() => {for (final k in _prefs.getKeys()) k: _prefs.get(k)};
+
+  // Restores settings from a backup. Unknown keys and wrong types are skipped; the getters above
+  // already fall back to defaults for anything out of range.
+  Future<void> applyJson(Map<String, Object?> json) async {
+    for (final e in json.entries) {
+      final k = e.key, v = e.value;
+      if (k == 'theme' || k == 'defaultMethod') {
+        if (v is String) await _prefs.setString(k, v);
+      } else if (k == 'higherIsFiner') {
+        if (v is bool) await _prefs.setBool(k, v);
+      } else if (k.startsWith('ratio_')) {
+        if (v is num) await _prefs.setDouble(k, v.toDouble());
+      }
+    }
+    notifyListeners();
+  }
+
   void _set(Future<bool> Function() write) {
     write(); // saved in the background; the value is readable straight away
     notifyListeners();

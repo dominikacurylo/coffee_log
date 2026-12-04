@@ -5,6 +5,8 @@ import '../models/brew.dart';
 import '../models/equipment.dart';
 import '../models/taste_rating.dart';
 
+const dbVersion = 7; // bump with every migration in _upgradeTables; backups store it
+
 class DatabaseHelper{
   static final DatabaseHelper instance = DatabaseHelper._internal();
   static Future<Database>? _database;
@@ -21,7 +23,7 @@ Future<Database> _initDatabase() async { //go to the right folder and find right
 
   return await openDatabase(
     path,
-    version: 7,
+    version: dbVersion,
     onCreate: _createTables,
     onUpgrade: _upgradeTables,
     // Runs after create/upgrade, so the migration below is not blocked by foreign keys
@@ -158,6 +160,30 @@ FOREIGN KEY (equipmentId) REFERENCES Equipment(id)
 )
 ''');
 }
+// Every row of the backed-up tables, as stored.
+Future<Map<String, List<Map<String, Object?>>>> dumpTables(List<String> tables) async {
+  final db = await instance.database;
+  return {for (final t in tables) t: await db.query(t)};
+}
+
+// Replaces all data with [tables] (inserted in the given order), in one transaction: if any row
+// fails, nothing changes. Columns the current schema doesn't know are dropped, and columns an
+// older backup lacks get their defaults, so old backups restore into newer versions of the app.
+Future<void> replaceAllData(List<String> order, Map<String, List<Map<String, Object?>>> tables) async {
+  final db = await instance.database;
+  await db.transaction((txn) async {
+    for (final t in order.reversed) {
+      await txn.delete(t); // children first, so foreign keys never point at a deleted row
+    }
+    for (final t in order) {
+      final columns = {for (final c in await txn.rawQuery('PRAGMA table_info($t)')) c['name'] as String};
+      for (final row in tables[t] ?? const <Map<String, Object?>>[]) {
+        await txn.insert(t, {for (final e in row.entries) if (columns.contains(e.key)) e.key: e.value});
+      }
+    }
+  });
+}
+
 Future<int> insertBean(Bean bean) async {
   Database db = await instance.database;
   return await db.insert(

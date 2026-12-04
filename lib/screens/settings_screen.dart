@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../backup_actions.dart';
 import '../settings.dart';
 import '../theme.dart';
 import 'equipment_screen.dart';
@@ -61,6 +62,31 @@ class SettingsScreen extends StatelessWidget {
               _label(c, 'Usual ratios'),
               _card(c, Column(children: [for (final m in brewMethods) _ratioRow(c, s, m)])),
               _hint(c, 'Offered by the "Use 1:x" button when you log a brew. Never applied by itself.'),
+              _label(c, 'Your data'),
+              _card(
+                c,
+                Column(children: [
+                  ListTile(
+                    leading: Icon(Icons.save_alt, color: c.accent),
+                    title: const Text('Save a backup'),
+                    subtitle: const Text('Bags, brews, ratings, equipment, photos and settings in one file'),
+                    onTap: () => exportBackup(context),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.settings_backup_restore, color: c.accent),
+                    title: const Text('Restore from a backup'),
+                    subtitle: const Text('Replaces everything in the app with the backup'),
+                    onTap: () => restoreBackup(context),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.table_chart_outlined, color: c.accent),
+                    title: const Text('Save brews as a spreadsheet'),
+                    subtitle: const Text('CSV for Excel or Google Sheets (not for restoring)'),
+                    onTap: () => exportCsv(context),
+                  ),
+                ]),
+              ),
+              _hint(c, 'Keep a backup somewhere safe (Drive, e-mail) before changing phones.'),
               _label(c, 'More'),
               _card(
                 c,

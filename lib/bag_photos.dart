@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Color;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -64,11 +65,34 @@ class BagPhotos {
     );
     if (cropped == null) return null;
     final name = 'bag_${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await File(cropped.path).copy(p.join(_dir!, name));
+    // flush: written to storage now, not left in memory (a crash or flat battery would leave an empty file).
+    await File(p.join(_dir!, name)).writeAsBytes(await File(cropped.path).readAsBytes(), flush: true);
     try {
       await File(cropped.path).delete(); // the cropper's copy sits in the cache folder
     } catch (_) {}
     return name;
+  }
+
+  // The photo files the bags point to (name -> bytes), for a backup. Missing files are skipped.
+  static Future<Map<String, Uint8List>> readAll(Iterable<String?> names) async {
+    final out = <String, Uint8List>{};
+    for (final name in {...names}) {
+      final f = file(name);
+      if (f != null && await f.exists()) out[name!] = await f.readAsBytes();
+    }
+    return out;
+  }
+
+  // Restoring a backup: the photo folder then holds exactly the backup's photos.
+  static Future<void> replaceAll(Map<String, Uint8List> photos) async {
+    if (_dir == null) return;
+    final dir = Directory(_dir!);
+    await for (final f in dir.list()) {
+      if (f is File) await f.delete();
+    }
+    for (final e in photos.entries) {
+      await File(p.join(_dir!, e.key)).writeAsBytes(e.value, flush: true);
+    }
   }
 
   // Deletes the file unless one of [beans] still uses it (a re-bought bag shares its photo).
